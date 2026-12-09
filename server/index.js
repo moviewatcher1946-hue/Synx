@@ -1,0 +1,25 @@
+import express from "express";import fs from "node:fs";import path from "node:path";import {fileURLToPath} from "node:url";
+import {cfg} from "./config.js";import {authed,login} from "./middleware/auth.js";
+import auth from "./routes/auth.js";import accounts from "./routes/accounts.js";import files from "./routes/files.js";import upload from "./routes/upload.js";import assistant from "./routes/assistant.js";import views from "./routes/views.js";
+const pub=path.join(path.dirname(fileURLToPath(import.meta.url)),"../public");
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Public pages are filled from environment settings once at startup.
+const fill=n=>fs.readFileSync(path.join(pub,n),"utf8")
+ .replaceAll("{{CONTACT_EMAIL}}",esc(cfg.contact)).replaceAll("{{JURISDICTION}}",esc(cfg.jurisdiction)).replaceAll("{{ORIGIN}}",esc(cfg.origin))
+ .replace("{{SITE_VERIFICATION}}",cfg.siteVerification?`<meta name="google-site-verification" content="${esc(cfg.siteVerification)}">`:"");
+const PAGE=Object.fromEntries(["home.html","privacy.html","terms.html"].map(n=>[n,fill(n)]));
+const app=express();app.disable("x-powered-by");app.set("trust proxy",1);
+app.use((req,res,next)=>{res.set({
+ "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src https://drive.google.com blob:; connect-src 'self' https://www.googleapis.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+ "X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin"});next()});
+app.use(express.json({limit:"20kb"}));
+// Renew the sign-in cookie on every visit, so a regular user never has to sign in again.
+app.use((req,res,next)=>{if(authed(req))login(res);next()});
+app.use("/api",auth,accounts,files,upload,assistant,views);
+// "/" is public: signed-out visitors see the landing page; signed-in users get the dashboard.
+app.get(["/","/index.html"],(req,res)=>authed(req)?res.sendFile(path.join(pub,"index.html")):res.type("html").send(PAGE["home.html"])); // dashboard loads straight away; data needs sign-in
+app.get(["/privacy.html","/terms.html"],(req,res)=>res.type("html").send(PAGE[req.path.slice(1)]));
+app.get(["/sw.js","/sw-core.js"],(req,res)=>{res.set("Cache-Control","no-cache");res.sendFile(path.join(pub,req.path.slice(1)))});
+app.use(express.static(pub,{index:false}));
+app.get("/healthz",(req,res)=>res.send("ok"));
+app.listen(cfg.port,()=>console.log(`Synx on ${cfg.origin}`));

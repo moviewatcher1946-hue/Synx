@@ -1,0 +1,56 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+@media (max-width:900px){
+ body{overflow:auto}
+ .app{display:flex;flex-direction:column;height:auto;min-height:100%;padding:12px;gap:14px}
+ .side{display:contents}
+ .brand{order:0;padding-bottom:0}.store{order:1;margin:0}
+ .actions{order:2;flex-direction:row;padding:0 3px}.actions .btn{flex:1}
+ nav,.grow{display:none}
+ main{order:3;overflow:visible;padding:0 0 24px}
+ .legal{order:4;justify-content:center;margin:0 0 88px}
+ .top h1{font-size:24px}.top p{margin-bottom:16px}
+ .drop{min-height:150px}
+ .folders,.files{grid-template-columns:1fr}
+ .search{flex:1 1 100%}.search input{width:100%;font-size:16px}
+ .fab{right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+ .assist{left:12px;right:12px;width:auto;max-width:none;bottom:calc(12px + env(safe-area-inset-bottom,0px));max-height:62vh}
+ #chat input{font-size:16px}
+}
+/* Scroll snap: on phones the page settles on the folder list and the file list */
+@media (max-width:900px){
+ html{scroll-snap-type:y proximity}
+ .sec,#filesSec{scroll-snap-align:start;scroll-margin-top:12px}
+}
+
+/* Phone: drawer picker. The selected folder sits in the centre band; the others stack above and below like tabs in a drawer. */
+@media (max-width:900px){
+ .folders:not(.list){display:block;position:relative;height:330px;margin:0 0 4px;padding:0;overflow:hidden}
+ .folders:not(.list) .stage{display:block;position:absolute;left:50%;top:50%;width:0;height:0}
+ .folders:not(.list) .stage::before{content:"";position:absolute;left:-190px;width:380px;top:-34px;height:68px;border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.04));border:1px solid var(--line);box-shadow:var(--hi);pointer-events:none}
+ .folders:not(.list) .folder{position:absolute;left:-110px;top:-95px;width:220px;height:190px;margin:0;flex:none;transition:transform .4s cubic-bezier(.2,.7,.2,1),opacity .3s ease}
+ .folders:not(.list) .stage.drag .folder{transition:none}
+ .folders:not(.list) .folder:active{transition:transform .12s ease}
+}
+
+@media (max-width:900px){
+/* Google Drive style: flat cards in a grid. Phone: two columns, no drawer, no 3D. */
+.folders:not(.list){display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;height:auto;min-height:0;margin:0 0 8px;padding:0;overflow:visible;-webkit-mask-image:none;mask-image:none}
+.folders:not(.list) .stage{display:contents;position:static;width:auto;height:auto;transform:none}
+.folders:not(.list) .stage::before{display:none}
+.folders:not(.list) .folder.dcard{position:relative;left:auto;top:auto;width:auto;height:auto;transform:none;opacity:1;visibility:visible;z-index:auto;pointer-events:auto}
+@media (max-width:900px){.folders:not(.list){grid-template-columns:1fr 1fr;gap:10px}}
+}
+
+/* Phone: the chosen folder covers the whole screen and its files sit on top of it */
+#backF{display:none}
+@keyframes sheetIn{from{transform:translateY(36px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:900px){
+ body.opened{overflow:hidden}
+ body.opened #filesSec:not([hidden]){position:fixed;inset:0;z-index:60;margin:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top,0px) + 70px) 14px calc(env(safe-area-inset-bottom,0px) + 28px);background:linear-gradient(180deg,#202027,#121216);animation:sheetIn .38s cubic-bezier(.2,.7,.2,1) both}
+ body.opened #filesSec:not([hidden])::before{content:"";position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 56px);background:var(--fc,#7B68EE);border-radius:0 0 16px 16px;z-index:-1}
+ body.opened #backF{display:flex;position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:14px;z-index:61;min-height:44px;background:rgba(0,0,0,.35)}
+}
+
+
+/* Phone only: a more distinctive typeface. Desktop keeps Inter. */
+@media (max-width:900px){:root{--sans:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}}

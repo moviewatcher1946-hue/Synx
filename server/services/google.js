@@ -1,0 +1,43 @@
+import {cfg} from "../config.js";import * as store from "./store.js";
+const API="https://www.googleapis.com/drive/v3",CB=()=>cfg.origin+"/api/oauth/callback",tokens=new Map();
+const tokReq=async b=>{
+ const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",body:new URLSearchParams({client_id:cfg.gid,client_secret:cfg.gsecret,...b})});
+ const j=await r.json();if(!r.ok)throw new Error(j.error_description||"Google sign-in failed");return j;
+};
+export const authUrl=state=>"https://accounts.google.com/o/oauth2/v2/auth?"+new URLSearchParams({client_id:cfg.gid,redirect_uri:CB(),response_type:"code",scope:"https://www.googleapis.com/auth/drive openid email",access_type:"offline",prompt:"consent",state});
+export async function connect(code){
+ const t=await tokReq({code,grant_type:"authorization_code",redirect_uri:CB()});
+ const me=await(await fetch("https://openidconnect.googleapis.com/v1/userinfo",{headers:{Authorization:"Bearer "+t.access_token}})).json();
+ return store.upsert(me.email,t.refresh_token);
+}
+export async function accessToken(a){
+ const c=tokens.get(a.k);if(c&&c.exp>Date.now()+6e4)return {token:c.token,expiresIn:Math.floor((c.exp-Date.now())/1000)};
+ const t=await tokReq({grant_type:"refresh_token",refresh_token:a.refreshToken});
+ tokens.set(a.k,{token:t.access_token,exp:Date.now()+t.expires_in*1000});
+ return {token:t.access_token,expiresIn:t.expires_in};
+}
+async function call(a,url,o={}){
+ const {token}=await accessToken(a);
+ const r=await fetch(url,{...o,headers:{Authorization:"Bearer "+token,...o.headers}});
+ if(!r.ok)throw new Error(`Drive ${r.status}`);return r;
+}
+export async function quota(a){const q=(await(await call(a,`${API}/about?fields=storageQuota`)).json()).storageQuota;return {limit:+q.limit||15*2**30,used:+q.usage}}
+const LISTED="id,name,size,mimeType,appProperties,ownedByMe,modifiedTime,starred,shared";
+export async function listQ(a,q,fields=LISTED){
+ const out=[];let pt="";
+ do{
+  const u=`${API}/files?pageSize=1000&q=${encodeURIComponent(q)}&fields=nextPageToken,files(${fields})${pt?"&pageToken="+pt:""}`;
+  const j=await(await call(a,u)).json();out.push(...j.files);pt=j.nextPageToken;
+ }while(pt);
+ return out;
+}
+export const files=a=>listQ(a,"trashed=false and 'me' in owners and mimeType!='application/vnd.google-apps.folder'");
+// Moves a file to Trash (trashed=true) or brings it back (trashed=false). Trashed files stay recoverable until emptied.
+export const setTrashed=(a,id,trashed)=>call(a,`${API}/files/${encodeURIComponent(id)}?fields=id`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({trashed})});
+export const remove=(a,id)=>call(a,`${API}/files/${encodeURIComponent(id)}`,{method:"DELETE"});
+// Origin must match the site so the BROWSER may PUT bytes to the returned session URL (CORS).
+export async function session(a,{name,size,mime,props}){
+ const {token}=await accessToken(a);
+ const r=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json; charset=UTF-8","X-Upload-Content-Type":mime,"X-Upload-Content-Length":String(size),Origin:cfg.origin},body:JSON.stringify({name,appProperties:props})});
+ if(!r.ok)throw new Error(`Drive ${r.status}`);return r.headers.get("location");
+}

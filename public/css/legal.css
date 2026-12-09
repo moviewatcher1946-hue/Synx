@@ -1,0 +1,28 @@
+body.doc{overflow:auto;height:auto}
+.wrap{max-width:720px;margin:0 auto;padding:48px 24px 80px}
+.wrap h1{font-size:28px;font-weight:600;margin:0 0 4px}
+.wrap h2{font-size:17px;font-weight:600;margin:34px 0 8px}
+.wrap p,.wrap li{color:#C9C9D2;line-height:1.65;max-width:68ch}
+.wrap li{margin:4px 0}
+.wrap a{color:var(--green)}
+.meta{color:var(--muted);font-size:13px}
+.note{border:1px solid var(--line);background:var(--glass);border-radius:calc(12px * var(--rs));padding:12px 16px;font-size:13px;color:var(--muted);margin:20px 0}
+.back{display:inline-block;margin-bottom:24px;color:var(--muted)!important;text-decoration:none;font-size:14px}
+.login{min-height:100%;display:grid;place-items:center;padding:24px}
+.login .card{width:100%;max-width:380px;background:var(--glass);border:1px solid var(--line);border-radius:calc(16px * var(--rs));padding:28px}
+.login h1{font-size:22px;margin:0 0 4px}
+.login p{margin:0 0 20px;color:var(--muted);font-size:14px}
+.login input[type=password]{width:100%;background:var(--main);border:1px solid var(--line);border-radius:calc(10px * var(--rs));color:var(--text);padding:10px 12px;font:inherit}
+.login input[type=password]:focus{outline:none;border-color:var(--green)}
+.login label.ck{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);margin:16px 0}
+.login label.ck a{color:var(--green)}
+.login .btn{width:100%}
+#err{color:var(--danger);font-size:13px;min-height:1.2em;margin-top:12px}
+.hero{display:flex;align-items:center;gap:14px}
+.hero h1{margin:0}
+.hero .logo{width:44px;height:44px;display:grid;place-items:center;color:var(--text)}
+.hero .synx-mark{width:40px;height:40px;fill:currentColor}
+.lead{font-size:17px;color:var(--text)!important}
+.wrap .btn{display:inline-flex;padding:10px 22px;text-decoration:none;color:#fff}
+.foot{margin-top:40px;color:var(--muted)!important;font-size:14px}
+.wrap code{background:var(--card2);border-radius:6px;padding:1px 6px;font-size:13px;color:var(--text)}

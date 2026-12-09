@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Synx</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/layout.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/assistant.css">
+<link rel="stylesheet" href="/css/player.css">
+<link rel="stylesheet" href="/css/responsive.css">
+<link rel="stylesheet" href="/css/motion.css">
+</head>
+<body>
+<div class="app">
+  <div class="side glass">
+    <div class="brand"><span class="logo"><svg class="synx-mark" viewBox="0 0 2000 2000" role="img" aria-label="Synx logo"><path fill="currentColor" fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg></span>Synx</div>
+    <section class="store glass"><div class="st">Storage <span id="stTxt" class="num"></span></div><div class="seg" id="seg"></div><div class="legend" id="legend"></div></section>
+    <nav id="nav"></nav>
+    <div class="grow"></div>
+    <div class="actions">
+      <button class="btn go" id="upBtn"><svg class="i" viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.96A6 6 0 0118 9.5 4.3 4.3 0 0117.5 18H7zm5-9l-3 3h2v3h2v-3h2z"/></svg>Upload</button>
+      <a class="btn" href="/api/accounts/connect"><svg class="i" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 5h7l2 2h9v12H3zM11 10h2v2h2v2h-2v2h-2v-2H9v-2h2z"/></svg>Connect account</a>
+    </div>
+    <div class="legal"><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><button id="logout">Sign out</button></div>
+  </div>
+  <main>
+    <header class="top"><h1>Dashboard</h1><p>Your connected Drive accounts, pooled.</p></header>
+    <div id="demoBar" class="demo" hidden>Sample data. Sign in to see and manage your own accounts.</div>
+    <div class="drop" id="drop">
+      <div>Drag and drop your files here to start uploading</div>
+      <div class="or">OR</div>
+      <button class="btn go" id="browse"><svg class="i" viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.96A6 6 0 0118 9.5 4.3 4.3 0 0117.5 18H7zm5-9l-3 3h2v3h2v-3h2z"/></svg>Upload</button>
+      <input type="file" id="file" multiple hidden>
+      <input type="file" id="dir" webkitdirectory directory multiple hidden>
+      <div class="up" id="bar" hidden>
+        <div class="donut" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="t" cx="22" cy="22" r="18" pathLength="100"/><circle class="f" cx="22" cy="22" r="18" pathLength="100"/></svg><b>0%</b></div>
+        <div class="stats">
+          <div><b id="sSpeed">&ndash;</b><span>speed</span></div>
+          <div><b id="sEta">&ndash;</b><span>left</span></div>
+          <div><b id="sFiles">0</b><span>files</span></div>
+          <div class="bad" id="sBadBox" hidden><b id="sBad">0</b><span>failed</span></div>
+        </div>
+      </div>
+      <div id="note"></div>
+    </div>
+    <div class="sec" id="foldersSec"><h2>Folders</h2><div class="tl" id="vF"></div></div>
+    <div class="folders" id="folders"></div>
+    <div class="hint glass" id="hint">Select a folder to see its files.</div>
+    <section id="filesSec" hidden>
+      <button class="btn ghost" id="backF" type="button">&larr; Folders</button>
+      <div class="sec">
+        <h2 id="filesTitle">Files</h2>
+        <div class="tl">
+          <span class="search"><input id="q" type="search" placeholder="Search files" aria-label="Search files"></span>
+          <div class="tabs"><button class="tab on" data-f="all">All</button><button class="tab" data-f="pool">Pooled</button><button class="tab" data-f="drive">In Drive</button></div>
+          <span id="vP"></span>
+        </div>
+      </div>
+      <div class="bulk" id="bulk" hidden></div>
+      <div class="files" id="files"></div>
+    </section>
+  </main>
+</div>
+<button class="fab" id="fab" aria-label="Open assistant"><svg class="i" viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>Ask</button>
+<aside class="assist glass" id="assist" aria-label="Assistant">
+  <div class="ah"><span>Assistant</span><button class="del" id="close" aria-label="Close assistant">Close</button></div>
+  <div id="log"></div>
+  <form id="chat"><input id="p" placeholder="Ask about your files" autocomplete="off" aria-label="Message the assistant"><button class="btn go" type="submit">Send</button></form>
+</aside>
+<dialog id="player" aria-label="Video player">
+  <div class="pl-head"><span id="plTitle"></span><button class="del" id="plClose" aria-label="Close player">Close</button></div>
+  <video id="pv" controls preload="metadata" playsinline></video>
+  <div class="pl-bar">
+    <button class="del" id="plBack">−10 s</button><button class="del" id="plFwd">+10 s</button>
+    <label>Speed <select id="plRate"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+    <span class="pl-info" id="plInfo"></span>
+  </div>
+  <p class="pl-keys">Space play/pause · ←/→ 10 s · ↑/↓ volume · M mute · F fullscreen</p>
+</dialog>
+<div id="pvm" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle"><div class="pvbox glass"><div class="pvhead"><span id="pvTitle"></span><button class="del" id="pvClose" aria-label="Close preview">Close</button></div><div id="pvBody" class="pvbody"></div></div></div>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,3 @@
+export const EXT={docx:["W","#2F6BC4"],xlsx:["X","#1E9E5B"],pdf:["P","#E8784F"],mov:["V","#D99A2B"],zip:["Z","#7C6BE0"],tar:["T","#7C6BE0"]};
+export const IC={Recent:"M12 3a9 9 0 100 18 9 9 0 000-18zM11 7h2v4.6l3.2 1.9-1 1.7L11 12.7z",Overview:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM17 13a3.5 3.5 0 110 7 3.5 3.5 0 010-7z",Favorites:"M6 3h12v18l-6-4.5L6 21z",Shared:"M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-3.5 3.2-6 7-6s7 2.5 7 6zM17 11a3 3 0 100-6 3 3 0 000 6zM18 14c2.6.4 4 2.2 4 4.5V20h-4z",Trash:"M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z",Assistant:"M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"};
+export const GRID="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",LIST="M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z";

@@ -1,0 +1,219 @@
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;border-radius:calc(14px * var(--rs));padding:12px 16px;font-weight:500;color:var(--text);text-decoration:none;border:1px solid rgba(255,255,255,.11);background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03));box-shadow:var(--hi),var(--ring);transition:filter .15s,transform .1s}
+.btn:hover{filter:brightness(1.2)}.btn:active{transform:translateY(1px)}
+.btn.go{border-color:rgba(255,255,255,.2);background:linear-gradient(90deg,#1FA45A,#0DB88C)}
+.btn.red{color:var(--danger);border-color:rgba(240,112,138,.45)}
+.actions .btn{width:100%}
+.drop{border:1.5px dashed rgba(255,255,255,.17);border-radius:calc(22px * var(--rs));min-height:210px;padding:24px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:var(--glass);transition:border-color .15s}
+.drop.over{border-color:var(--green)}
+.or{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;width:190px;margin:8px 0 16px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+.drop .btn{width:190px;padding:11px}
+#note{color:var(--muted);font-size:12px;margin-top:14px;min-height:1em;text-align:center}
+#note.err{color:var(--danger)}
+.up{display:flex;flex-direction:column;align-items:center;gap:16px;margin-top:14px}
+.up[hidden]{display:none}
+.stats{display:flex;gap:6px;padding:10px 6px;border-radius:calc(14px * var(--rs));background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.stats>div{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:68px;padding:0 8px}
+.stats>div+div{border-left:1px solid rgba(255,255,255,.08)}
+.stats b{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.stats .bad b{color:var(--danger)}
+.stats [hidden]{display:none}
+.donut{--p:0;position:relative;width:84px;height:84px;display:grid;place-items:center}
+.donut.z .f{opacity:0}
+.donut svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.donut circle{fill:none;stroke-width:4}
+.donut .t{stroke:rgba(255,255,255,.1)}
+.donut .f{stroke:var(--green);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:calc(100 - var(--p));transition:stroke-dashoffset .25s ease-out}
+.donut b{position:relative;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.demo{background:rgba(253,186,92,.12);color:#FDBA5C;font-size:13px;padding:8px 12px;border-radius:calc(12px * var(--rs));margin-bottom:18px}
+.sec{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:32px 0 16px}
+h2{margin:0;font-size:17px;font-weight:500}
+.tl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vb{background:none;border:0;padding:2px;color:#5B5B66}.vb.on{color:var(--green)}
+.tabs{display:flex;padding:3px;border-radius:calc(12px * var(--rs));background:rgba(0,0,0,.35);box-shadow:inset 0 1px 3px rgba(0,0,0,.5);border:1px solid var(--line)}
+.tab{background:none;border:0;border-radius:calc(9px * var(--rs));padding:5px 12px;color:var(--muted);font-size:13px}
+.tab.on{background:var(--glass);color:var(--text);box-shadow:var(--hi)}
+.search input{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:calc(12px * var(--rs));color:var(--text);padding:7px 12px;font:inherit;font-size:13px;width:170px}
+.search input:focus{outline:none;border-color:var(--green)}
+
+.folders,.files{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.folders.list,.files.list{grid-template-columns:1fr}
+.ft{display:flex;justify-content:space-between;align-items:center}
+.ficon{width:46px;height:46px;border-radius:calc(14px * var(--rs));display:grid;place-items:center;background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--c)}
+.ficon svg{width:24px;height:24px;fill:currentColor}
+.more{width:38px;height:38px;display:grid;place-items:center;border-radius:calc(12px * var(--rs));background:rgba(0,0,0,.45);border:1px solid var(--line);box-shadow:var(--ring);padding:0;font-size:18px;line-height:1}
+.fb{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.fnm{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.cnt{font-size:13px;color:var(--muted);white-space:nowrap}
+.rn{background:var(--main);border:1px solid var(--green);border-radius:calc(8px * var(--rs));color:var(--text);font:inherit;font-size:16px;padding:2px 8px;width:100%;min-width:0}
+.pill{position:relative;border-radius:calc(14px * var(--rs));padding:11px 14px;font-size:13px;background:rgba(0,0,0,.45);border:1px solid var(--line);box-shadow:var(--ring);overflow:hidden;margin:2px 3px 3px}
+.pill i{position:absolute;left:0;bottom:0;height:3px;width:var(--p);background:var(--c)}
+
+.fcard{padding:16px}
+.fh{display:flex;align-items:center;gap:14px}
+.ic{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:500;color:#fff;flex:none}
+.fi{min-width:0;flex:1}
+.fn{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fe{color:var(--muted);font-size:14px}
+.del{background:none;border:0;color:var(--muted);font-size:12px;border-radius:calc(6px * var(--rs));padding:4px 8px}
+.del:hover{color:var(--danger)}
+.acts{display:flex;gap:2px;margin:10px 0 -6px -8px}
+.files.list .acts{margin:0 0 0 auto}
+.fm{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.fm span{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:calc(8px * var(--rs));padding:3px 10px;font-size:12px;color:var(--muted)}
+.fm span.pool{color:var(--green);background:rgba(24,176,122,.14);border-color:rgba(24,176,122,.25)}
+.files.list .fcard{display:flex;align-items:center;gap:16px;padding:12px 16px}
+.files.list .fm{margin:0}
+.empty{color:var(--muted);padding:26px;text-align:center;grid-column:1/-1}
+.hint{margin-top:32px;padding:30px;border-radius:calc(20px * var(--rs));text-align:center;color:var(--muted)}
+.legal{display:flex;gap:16px;margin-top:16px;font-size:12px;padding:0 6px}
+.legal a,.legal button{color:var(--muted);background:none;border:0;padding:0;text-decoration:none}
+.legal a:hover,.legal button:hover{color:var(--text)}
+/* Upload buttons: Browse and Folder side by side */
+.drop .frow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.drop .frow .btn{width:auto;min-width:130px;max-width:190px;flex:1 1 130px;margin:0}
+/* File preview */
+.pv{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.pv[hidden]{display:none}
+.pvbox{width:min(960px,100%);height:min(86vh,900px);display:flex;flex-direction:column;border-radius:16px;overflow:hidden}
+.pvhead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.pvhead span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pvbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px}
+.pvimg{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+.pvframe{width:100%;height:100%;border:0;border-radius:8px;background:#fff}
+.pvtxt{width:100%;align-self:stretch;margin:0;font:13px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word;color:var(--text)}
+.pvnote{color:var(--muted);font-size:13px;text-align:center;margin:8px 0}
+[hidden]{display:none!important}
+/* Folder card: one literal folder shape. Coloured tab flush at the top, glass body starts under it, no outer box. */
+.folder.glass{height:190px;padding:0;display:block;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.folder::before{content:"";position:absolute;left:0;top:0;width:100%;height:40px;z-index:0;background:var(--c);border-radius:calc(10px * var(--rs)) calc(10px * var(--rs)) 0 0;clip-path:polygon(0 0,80% 0,88% 40%,100% 40%,100% 100%,0 100%)}
+.folder::after{content:"";position:absolute;left:0;right:0;top:39px;bottom:0;z-index:2;border-radius:0 0 calc(14px * var(--rs)) calc(14px * var(--rs));background:linear-gradient(180deg,#202027,#16161b);border:1px solid var(--line);border-top:0;box-shadow:0 12px 28px rgba(0,0,0,.35)}
+.folder.sel::after{border-color:var(--c)}
+.folder .paper{position:absolute;left:80%;right:2%;top:12px;height:28px;z-index:-1;border-radius:6px 6px 0 0;background:#E9E9EF;pointer-events:none}
+.folder .ficon{position:absolute;left:14px;top:6px;width:28px;height:28px;z-index:3;border-radius:7px;object-fit:cover;border:0;background:none;display:block}
+.folder .more{position:absolute;top:70px;right:12px;z-index:3;width:auto;height:auto;padding:4px 6px;background:none;border:0;box-shadow:none;font-size:14px;letter-spacing:1px;color:var(--text)}
+.folder .use{position:absolute;left:20px;top:58px;z-index:3;font-size:11px;color:var(--muted);white-space:nowrap}
+@keyframes ufill{from{width:0}}
+.folder .fb{position:absolute;left:20px;right:20px;bottom:18px;z-index:3;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.folder .fnm{font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.folder .cnt{font-size:13px;color:var(--muted);white-space:nowrap}
+.folder .fedit{position:absolute;left:12px;right:12px;top:56px;z-index:4;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:calc(12px * var(--rs));background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.folder .fedit .rn{width:100%}
+.folder .frow{display:flex;flex-wrap:wrap;gap:6px}
+.folder .frow .btn{padding:6px 10px;font-size:12px;width:auto;margin:0}
+.folder{position:relative;z-index:0;isolation:isolate;animation:rise .4s backwards;animation-delay:calc(var(--i)*50ms)}
+/* Upload chooser: Files or Folder */
+.upbox{width:min(320px,100%);display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:16px}
+.upbox .upt{font-size:15px;font-weight:500;text-align:center;margin-bottom:4px}
+.upbox .btn{width:100%;margin:0}
+/* Upload popup: pops up next to the Upload button on hover or press */
+
+/* ---- Motion and feedback ---- */
+/* Fitts's law: bigger tap targets for the actions people hit most */
+.btn{min-height:44px}
+.folder .more{min-width:44px;min-height:44px}
+.del{min-height:36px;padding:8px 10px}
+/* Squash and stretch + anticipation: buttons squash when pressed, springing back on release */
+.btn{transition:filter .15s,transform .18s cubic-bezier(.34,1.56,.64,1)}
+.btn:active{transform:scale(1.04,.9)}
+/* Staggering: files arrive one after another */
+.fcard{position:relative;animation:rise .4s backwards;animation-delay:calc(var(--i)*40ms)}
+/* Exaggeration + morph: the folder presses in, and its tab grows when opened */
+.folder{transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s}
+.folder:active{transform:scale(.97,.94)}
+.folder::before{transition:height .32s cubic-bezier(.34,1.56,.64,1)}
+.folder::after{transition:top .32s cubic-bezier(.34,1.56,.64,1)}
+.folder.sel::before{height:46px}
+.folder.sel::after{top:45px}
+/* Change blindness: a folder whose contents changed gets a brief highlight */
+.folder.changed{animation:flash 1.2s ease}
+@keyframes flash{0%{box-shadow:0 0 0 2px var(--green),0 0 22px rgba(24,176,122,.45)}100%{box-shadow:var(--hi),0 12px 32px rgba(0,0,0,.35)}}
+/* Skeleton screens: shimmering folder shapes while the data loads */
+.folder.skel{height:190px;background:linear-gradient(90deg,#1b1b21 25%,#25252d 37%,#1b1b21 63%);background-size:400% 100%;animation:shim 1.4s infinite}
+.folder.skel::before,.folder.skel::after{display:none}
+@keyframes shim{0%{background-position:100% 0}100%{background-position:0 0}}
+/* Peak-end rule: the success message pops at the end of an upload */
+#note.ok{animation:okpop .55s cubic-bezier(.34,1.56,.64,1)}
+@keyframes okpop{0%{transform:scale(.85);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:none}}
+/* Interruptible motion + origin awareness: the popup grows from the touch point and can be reversed mid-way */
+.upmenu{position:fixed;z-index:60;display:flex;flex-direction:column;gap:6px;padding:6px;border-radius:12px;box-sizing:border-box;opacity:0;transform:scale(.85);pointer-events:none;transition:opacity .18s ease,transform .24s cubic-bezier(.34,1.56,.64,1)}
+.upmenu.open{opacity:1;transform:none;pointer-events:auto}
+.upmenu .btn{width:100%;margin:0;padding:8px 12px;font-size:13px;border-radius:10px;min-height:38px}
+.folder .use b,.folder .cnt b{font-weight:inherit;color:inherit}
+
+/* ---- Micro interactions and entrance animations ---- */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes slideIn{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+/* Page entrance: sidebar slides in, main content fades up */
+.side{animation:slideIn .5s cubic-bezier(.2,.7,.2,1) backwards}
+main{animation:fadeUp .5s cubic-bezier(.2,.7,.2,1) .05s backwards}
+/* Empty states fade in instead of popping */
+.hint,.empty{animation:fadeUp .4s ease backwards}
+/* Buttons, tabs and the search box respond when touched or focused */
+.tab{transition:background .2s ease,color .2s ease,transform .15s ease}
+.tab:active{transform:scale(.95)}
+.search input{transition:border-color .2s ease,box-shadow .2s ease}
+.search input:focus{box-shadow:0 0 0 3px rgba(24,176,122,.18)}
+/* Sidebar: the active marker grows in, the icon nudges on hover, presses shrink slightly */
+nav button{transition:background .2s ease,color .2s ease,transform .15s ease}
+nav button:active{transform:scale(.98)}
+nav button.on::after{animation:grow .35s cubic-bezier(.34,1.56,.64,1)}
+nav button svg{transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+/* Drop zone: lifts and pulses while files are dragged over it */
+.drop{transition:border-color .2s ease,background .2s ease,transform .2s ease}
+.drop.over{transform:scale(1.01);background:rgba(24,176,122,.06)}
+.drop.over .btn{animation:bob .8s ease-in-out infinite}
+/* Preview viewer: fades in and the box pops open */
+.pv:not([hidden]){animation:fadeIn .2s ease}
+.pv:not([hidden]) .pvbox{animation:pop .3s cubic-bezier(.34,1.56,.64,1)}
+.more{transition:transform .25s cubic-bezier(.34,1.56,.64,1),background .2s ease}
+.fcard{transition:transform .2s cubic-bezier(.34,1.56,.64,1),box-shadow .2s ease}
+@media (hover:hover){
+ .btn:hover{transform:translateY(-1px);box-shadow:var(--hi),0 8px 20px rgba(0,0,0,.35)}
+ .btn:active{transform:scale(1.04,.9)}
+ nav button:hover svg{transform:translateX(3px)}
+ .folder:hover{transform:translateY(-3px);box-shadow:var(--hi),0 16px 36px rgba(0,0,0,.4)}
+ .folder:hover .more{transform:rotate(90deg)}
+ .fcard:hover{transform:translateY(-2px);box-shadow:var(--hi),0 10px 26px rgba(0,0,0,.35)}
+ .tab:hover{color:var(--text)}
+}
+.folders .stage{display:contents}
+
+
+@media (max-width:900px){
+/* Drive cards (Google Drive style): flat, rounded, icon, name, usage bar, file count */
+.folder.dcard{position:relative;display:flex;flex-direction:column;gap:8px;height:auto;padding:14px;margin:0;border-radius:16px;background:var(--card2);border:1px solid var(--line);box-shadow:none;animation:rise .35s backwards;animation-delay:calc(var(--i)*40ms)}
+.folder.dcard::before,.folder.dcard::after{display:none}
+.folder.dcard.sel{border-color:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 45%,transparent)}
+.folder.dcard:hover{transform:none}
+.folder.dcard .dhead{display:flex;justify-content:space-between;align-items:center}
+.dico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c)}
+.dico svg{width:22px;height:22px;fill:currentColor}
+img.dico{object-fit:cover;background:none;color:inherit}
+.folder.dcard .more{position:static;min-width:44px;min-height:44px;padding:4px 6px;background:none;border:0;box-shadow:none;font-size:14px;letter-spacing:1px;color:var(--muted)}
+.dname{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbar{height:4px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.dbar i{display:block;height:100%;width:var(--pw);border-radius:inherit;background:var(--c);animation:ufill .9s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i)*70ms + 150ms)}
+.dmeta{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.folder.dcard .fedit{position:static;margin-top:4px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
+}
+
+/* Bulk select: checkbox on each card, toolbar above the list */
+.fcard{position:relative}
+.pick{position:absolute;top:10px;right:10px;z-index:4;width:36px;height:36px;display:grid;place-items:center;cursor:pointer}
+.pick input{width:18px;height:18px;accent-color:var(--green);cursor:pointer;margin:0}
+.fcard.picked{outline:2px solid var(--green);outline-offset:-2px}
+.bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
+.bulk .btn{padding:8px 12px;margin:0;width:auto;font-size:13px}
+.bulk .btn:disabled{opacity:.4}
+.bulk .grow{flex:1}
+.bn{color:var(--muted);font-size:13px}
+.bq{font-size:13px;color:var(--text)}
+
+/* Desktop folder cards: a small usage bar under the "x of 15 GB" line (the card look is unchanged) */
+.folder .ubar{margin-top:6px;width:110px;height:4px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.folder .ubar i{display:block;height:100%;width:var(--pw);border-radius:inherit;background:var(--c)}
