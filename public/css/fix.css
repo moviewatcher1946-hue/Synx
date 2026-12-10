@@ -5,10 +5,10 @@
 #folders,#foldersSec{position:relative;z-index:0}
 #folders{margin-top:8px}
 
-/* Status badges: keep the per-drive colors, but move the badge to the bottom of the card so it doesn't cover the tab */
-.folder.glass [style*="position:absolute"][style*="top:8px"]{top:auto!important;bottom:14px!important;right:14px!important}
+/* Drive status badges (Healthy / Nearly full) are hidden */
+.folder [style*="text-transform:uppercase"]{display:none!important}
 
-/* Storage bar: a little thicker so the segments are easy to read */
+/* Storage bar: green, a little thicker */
 .seg{height:14px!important}
 
 /* Folder area (Google Drive style): back arrow, "Folders" label, folder tiles */
