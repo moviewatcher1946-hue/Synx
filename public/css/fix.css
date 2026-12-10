@@ -1,0 +1,4 @@
+/* Layout fixes: keep the upload box above the account cards so the Upload button is never covered. */
+#drop{position:relative;z-index:2}
+#folders,#foldersSec{position:relative;z-index:0}
+#folders{margin-top:8px}
