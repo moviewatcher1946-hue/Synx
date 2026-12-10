@@ -1,5 +1,5 @@
 import {$,say,fmtRate,fmtEta} from "./utils.js";
-import {state,load,onChange,removeFile} from "./state.js";
+import {state,load,loadView,onChange,removeFile} from "./state.js";
 import {api} from "./api.js";
 import {download} from "./drive.js";
 import {renderStorage} from "./components/storage.js";
