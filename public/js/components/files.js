@@ -50,30 +50,28 @@ function renderBulk(L){
  bulk.innerHTML=`<button class="btn" data-bulk="all">Select all</button>${n?`<button class="btn" data-bulk="clear">Clear</button><span class="bn">${n} selected</span>`:""}<span class="grow"></span>${acts}`;
 }
 
-// Folder navigation for Overview: a breadcrumb trail to go back up, and the subfolders of the current folder.
+// Subfolders of the open folder, shown as cards. Inside a subfolder, an Up button goes back one level.
 // Uses its own box (#browseBox). It must not reuse #browse, which is the Upload button.
 let styled=false;
 function renderBrowse(sel){
  if(!styled){styled=true;const s=document.createElement("style");s.textContent=`
-  .browse{margin:0 0 18px;display:flex;flex-direction:column;gap:14px}
-  .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
-  .crumb{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--muted);padding:6px 12px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
-  .crumb:hover{background:rgba(255,255,255,.1);color:var(--text)}
-  .crumb:last-child{color:var(--text);background:var(--glass);box-shadow:var(--hi);font-weight:600}
-  .sep{opacity:.4;padding:0 2px}
+  .browse{margin:0 0 18px;display:flex;flex-direction:column;gap:12px}
   .subs{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
   .sub{display:flex;align-items:center;gap:10px;min-height:52px;padding:12px 14px;border-radius:16px;font:inherit;font-size:14px;font-weight:500;color:var(--text);text-align:left;cursor:pointer;background:var(--glass);border:1px solid var(--line);box-shadow:var(--hi);overflow:hidden;transition:transform .2s cubic-bezier(.34,1.56,.64,1),border-color .2s}
   .sub::before{content:"";flex:none;width:22px;height:18px;border-radius:4px 4px 3px 3px;background:var(--c,var(--green));opacity:.85}
   .sub span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .sub:hover{border-color:var(--c,var(--green));transform:translateY(-2px)}
-  .sub:active{transform:scale(.97)}`;document.head.appendChild(s)}
+  .sub:active{transform:scale(.97)}
+  .sub.up{width:max-content;background:none;color:var(--muted)}
+  .sub.up::before{background:none;content:"\\2190";width:auto;height:auto;opacity:1;color:var(--muted)}`;document.head.appendChild(s)}
  let box=$("browseBox");
  if(!box){box=document.createElement("div");box.id="browseBox";box.className="browse";$("files").before(box)}
- const dir=state.dir||"",parts=dir?dir.split("/"):[];
- const crumbs=[`<button class="crumb" data-dir="">${esc(nm(sel))}</button>`,...parts.map((p,i)=>`<button class="crumb" data-dir="${esc(parts.slice(0,i+1).join("/"))}">${esc(p)}</button>`)];
+ const dir=state.dir||"";
+ const up=dir?`<button class="sub glass up" data-dir="${esc(dir.includes("/")?dir.slice(0,dir.lastIndexOf("/")):"")}" title="Go up one level"><span>Up</span></button>`:"";
  const subs=(state.folders||[]).filter(f=>f.acc===sel&&(f.parent||"")===dir).sort((a,b)=>a.name.localeCompare(b.name));
- box.innerHTML=`<div class="crumbs">${crumbs.join('<span class="sep">/</span>')}</div>`+(subs.length?`<div class="subs">${subs.map(f=>`<button class="sub glass" data-dir="${esc(f.path)}" title="${esc(f.name)}"><span>${esc(f.name)}</span></button>`).join("")}</div>`:"");
- box.hidden=false;
+ const cards=subs.map(f=>`<button class="sub glass" data-dir="${esc(f.path)}" title="${esc(f.name)}"><span>${esc(f.name)}</span></button>`).join("");
+ box.innerHTML=(up||cards)?`<div class="subs">${up}${cards}</div>`:"";
+ box.hidden=!(up||cards);
 }
 
 function card(f,i){
@@ -89,7 +87,7 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  views("vP",false,v=>{state.listP=v;emit()});
  $("q").oninput=e=>{state.q=e.target.value.toLowerCase();emit()};
  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{state.src=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b));emit()});
- // Breadcrumbs and subfolder buttons move into that folder.
+ // Subfolder cards and the Up button move into that folder.
  $("filesSec").addEventListener("click",e=>{
   const d=e.target.closest("[data-dir]");if(!d)return;
   state.dir=d.dataset.dir||"";state.selected=new Set();emit();
