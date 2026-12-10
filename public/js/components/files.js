@@ -77,6 +77,20 @@ function card(f,i){
  return `<div class="fcard glass${on?" picked":""}" style="--i:${i};--c:${c}"><label class="pick"><input type="checkbox" data-sel="${id}" ${on?"checked":""} aria-label="Select ${esc(f.name)}"></label><div class="fh"><span class="ic" style="background:${c}">${l}</span><div class="fi"><div class="fn">${esc(f.name)}</div><div class="fe">.${esc(f.ext)}</div></div></div><div class="fm"><span class="${f.src==="pool"?"pool":""}">${f.src==="pool"?"Pooled":"In Drive"}</span><span class="num">${esc(f.size)}</span><span>${esc(nm(f.acc))}</span></div><div class="acts">${acts}</div></div>`;
 }
 
+// Drive-style list: one row per file with Name, Owner (drive), Modified and Size columns.
+function row(f){
+ const [l,c]=EXT[f.ext]||["F","#666"],on=state.selected.has(f.id),trash=state.view==="Trash";
+ const id=esc(f.id);
+ const date=f.modified?new Date(f.modified).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}):"";
+ const acts=trash
+  ?`<button class="del" data-a="restore" data-id="${id}">Restore</button><button class="del" data-a="rm" data-id="${id}">Delete forever</button>`
+  :`${playable(f.ext)?`<button class="del" data-a="play" data-id="${id}">Play</button>`:""}<button class="del" data-a="dl" data-id="${id}">Download</button><button class="del" data-a="rm" data-id="${id}">Delete</button>`;
+ return `<tr class="${on?"picked":""}"><td class="tc-name"><label class="tc-pick"><input type="checkbox" data-sel="${id}" ${on?"checked":""} aria-label="Select ${esc(f.name)}"></label><span class="ic" style="background:${c}">${l}</span><span class="tc-fn">${esc(f.name)}<em>.${esc(f.ext)}</em></span></td><td>${esc(nm(f.acc))}</td><td>${esc(date)}</td><td class="num">${esc(f.size)}</td><td class="tc-acts">${acts}</td></tr>`;
+}
+function table(L){
+ return `<div class="ftab-wrap"><table class="ftab"><thead><tr><th>Name</th><th>Owner</th><th>Modified</th><th>Size</th><th></th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`;
+}
+
 export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  views("vP",false,v=>{state.listP=v;emit()});
  $("q").oninput=e=>{state.q=e.target.value.toLowerCase();emit()};
@@ -124,7 +138,9 @@ export function renderFiles(){
  if(overview&&sel)renderBrowse(sel);else{const b=$("browseBox");if(b)b.hidden=true}
  const L=visibleList();
  renderBulk(L);
- $("files").className="files"+(state.listP?" list":"");
  const empty=state.viewErr&&!overview?state.viewErr:(EMPTY[v]||(overview?"Nothing in this folder.":"No files match."));
- $("files").innerHTML=L.map(card).join("")||`<div class="empty">${esc(empty)}</div>`;
+ if(!L.length){$("files").className="files";$("files").innerHTML=`<div class="empty">${esc(empty)}</div>`;return}
+ if(state.listP){$("files").className="files list";$("files").innerHTML=table(L);return}
+ $("files").className="files";
+ $("files").innerHTML=L.map(card).join("");
 }
