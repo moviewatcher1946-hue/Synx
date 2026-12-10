@@ -11,8 +11,17 @@
 /* Drive status badges (Healthy / Nearly full) are hidden */
 .folder [style*="text-transform:uppercase"]{display:none!important}
 
-/* Storage bar: green, a little thicker */
+/* Storage bar: green, a little thicker. The fill has a soft gradient and glow in its color (green, or red at 80%+).
+   Static on purpose: the dashboard refreshes every 30 seconds, so an animation would replay each time. */
 .seg{height:14px!important}
+.seg i{background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 55%,#fff));box-shadow:0 0 12px color-mix(in srgb,var(--c) 55%,transparent)}
+
+/* Drive usage bars get the same gradient and glow in the drive's color */
+.folder .ubar i,.dbar i{background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 55%,#fff));box-shadow:0 0 8px color-mix(in srgb,var(--c) 50%,transparent)}
+
+/* Cards lift a little on hover */
+.fcard,.folder.glass{transition:transform .2s ease,box-shadow .2s ease}
+.fcard:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(0,0,0,.4)}
 
 /* Folder area (Google Drive style): back arrow, "Folders" label, folder tiles */
 .browse{margin:0 0 20px;display:flex;flex-direction:column;gap:12px}
