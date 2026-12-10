@@ -17,3 +17,21 @@
 .ftile:active{transform:scale(.97)}
 .ftile svg{width:24px;height:24px;flex:none;fill:#9AA0A6;display:block}
 .ftile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+
+/* Drive-style file list (list view) */
+.ftab-wrap{overflow-x:auto;border-radius:16px;background:var(--glass);border:1px solid var(--line);box-shadow:var(--hi)}
+.ftab{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
+.ftab th{position:sticky;top:0;text-align:left;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:12px 14px;border-bottom:1px solid var(--line);background:rgba(0,0,0,.25)}
+.ftab td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:middle;color:var(--text)}
+.ftab tbody tr:last-child td{border-bottom:0}
+.ftab tbody tr:hover{background:rgba(255,255,255,.04)}
+.ftab tr.picked{background:rgba(24,176,122,.10)}
+.ftab td.num{white-space:nowrap;color:var(--muted)}
+.tc-name{display:flex;align-items:center;gap:10px;min-width:260px}
+.tc-pick{display:grid;place-items:center;width:24px;height:24px;cursor:pointer;flex:none}
+.tc-pick input{width:16px;height:16px;accent-color:var(--green);margin:0;cursor:pointer}
+.tc-name .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:600;color:#fff;flex:none}
+.tc-fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-weight:500}
+.tc-fn em{font-style:normal;color:var(--muted);font-weight:400;margin-left:2px}
+.tc-acts{white-space:nowrap;text-align:right}
+.tc-acts .del{margin-left:4px}
