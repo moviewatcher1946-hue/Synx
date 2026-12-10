@@ -1,6 +1,6 @@
-# Synx: UI handoff
+# NEXT CLAUDE READ THIS BEFORE DOING CHANGES
 
-Read this before changing the look of Synx. It covers how the screens are built, where each style lives, and what to avoid.
+Read this whole file before you touch the look of Synx. It covers how the screens are built, where each style lives, and what to avoid.
 
 ## 1. What the app is
 
