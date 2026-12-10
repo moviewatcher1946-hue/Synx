@@ -30,21 +30,27 @@ nav button.on{background:linear-gradient(90deg,rgba(24,176,122,.25),rgba(123,104
 .btn.red{background:linear-gradient(135deg,rgba(240,112,138,.25),rgba(240,112,138,.1))!important}
 .tab.on{background:linear-gradient(135deg,rgba(24,176,122,.35),rgba(123,104,238,.3))!important;color:#fff!important;box-shadow:0 6px 18px rgba(24,176,122,.25)!important}
 
-/* Upload zone: animated glowing dashed border */
-.drop{position:relative;border:1.5px dashed transparent!important;background:
+/* Upload zone: animated glowing dashed border, bigger and bolder */
+.drop{position:relative;min-height:260px!important;padding:40px 24px!important;border:1.5px dashed transparent!important;background:
   linear-gradient(rgba(16,16,22,.85),rgba(16,16,22,.85)) padding-box,
   linear-gradient(120deg,#1FD08A,#7B68EE,#FDBA5C,#1FD08A) border-box!important;
   background-size:auto,300% 300%;animation:flow 8s ease infinite;box-shadow:0 20px 50px rgba(0,0,0,.35)}
 @keyframes flow{0%,100%{background-position:0 0,0% 50%}50%{background-position:0 0,100% 50%}}
+.drop>div:first-child{font-size:21px;font-weight:700;letter-spacing:-.01em;color:#f2f4f8}
+.drop .or{margin:14px 0 20px}
+.drop>.btn.go{width:280px!important;min-height:58px;font-size:17px;border-radius:18px!important}
 .drop.over{transform:scale(1.015);box-shadow:0 0 0 4px rgba(24,176,122,.25),0 24px 60px rgba(24,176,122,.25)!important}
 
-/* Drive / account cards: gradient border and colored glow per drive */
+/* Drive cards: gradient border and colored glow per drive. The stray white tab on the card is hidden. */
+.folder .paper{display:none!important}
 .folder.glass{border:1px solid color-mix(in srgb,var(--c) 45%,transparent)!important;box-shadow:0 14px 34px rgba(0,0,0,.35),0 0 0 1px color-mix(in srgb,var(--c) 15%,transparent)!important}
 .folder.glass:hover{box-shadow:0 18px 44px rgba(0,0,0,.45),0 0 32px color-mix(in srgb,var(--c) 40%,transparent)!important}
 .folder.dcard{background:linear-gradient(160deg,color-mix(in srgb,var(--c) 22%,transparent),rgba(20,20,26,.85) 60%)!important;border:1px solid color-mix(in srgb,var(--c) 40%,transparent)!important;border-radius:20px!important;padding:18px!important}
 .dname{font-size:17px!important;font-weight:700!important}
 .dbar{height:8px!important;background:rgba(0,0,0,.4)!important}
 .dbar i{background:linear-gradient(90deg,var(--c),#fff)!important;box-shadow:0 0 14px var(--c)}
+.folder .ubar{height:6px!important;width:100%!important;max-width:160px}
+.folder .ubar i{background:linear-gradient(90deg,var(--c),#fff)!important;box-shadow:0 0 10px var(--c)}
 
 /* File cards: colored accent strip and lift */
 .fcard{border-radius:20px!important;overflow:hidden;border:1px solid rgba(255,255,255,.08)!important;background:linear-gradient(170deg,color-mix(in srgb,var(--c) 14%,transparent),rgba(20,20,26,.8) 55%)!important}
@@ -68,7 +74,18 @@ nav button.on{background:linear-gradient(90deg,rgba(24,176,122,.25),rgba(123,104
 
 /* Stats chips and upload ring: brighter */
 .stats{background:linear-gradient(135deg,rgba(24,176,122,.12),rgba(123,104,238,.10))!important;border:1px solid rgba(255,255,255,.12)!important}
-.donut .f{stroke:url(#none);filter:drop-shadow(0 0 6px rgba(24,176,122,.8))}
+
+/* Storage card */
+.store{position:relative;overflow:hidden;background:linear-gradient(135deg,rgba(24,176,122,.24),rgba(123,104,238,.2) 55%,rgba(253,186,92,.14)),var(--glass)!important;border:1px solid rgba(255,255,255,.14)!important;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)!important}
+.store::before{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(24,176,122,.45),transparent 70%);pointer-events:none}
+.st{font-size:18px!important;font-weight:700!important}
+.seg{height:16px!important;border-radius:999px!important;background:rgba(0,0,0,.4)!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.6)}
+.seg i{border-radius:999px!important;box-shadow:0 0 14px color-mix(in srgb,var(--c) 70%,transparent)}
+.legend>*{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.08)}
+
+/* Selection bar */
+.bulk:not([hidden]){position:sticky;bottom:14px;z-index:20;padding:10px 14px;border-radius:18px;background:rgba(20,20,26,.92);border:1px solid rgba(123,104,238,.35);box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 26px rgba(123,104,238,.18);animation:fadeUp .3s cubic-bezier(.34,1.56,.64,1) backwards}
+.bulk .bn{color:var(--green);font-weight:700}
 
 /* Folder area (Google Drive style) */
 .browse{margin:0 0 20px;display:flex;flex-direction:column;gap:12px}
@@ -88,18 +105,6 @@ nav button.on{background:linear-gradient(90deg,rgba(24,176,122,.25),rgba(123,104
 .ftile:hover svg{transform:scale(1.1) rotate(-4deg)}
 .ftile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .ftile.drop-target{border-color:var(--green)!important;box-shadow:0 0 0 2px rgba(24,176,122,.5),0 16px 36px rgba(24,176,122,.3)!important;transform:translateY(-3px) scale(1.03)}
-
-/* Storage card */
-.store{position:relative;overflow:hidden;background:linear-gradient(135deg,rgba(24,176,122,.24),rgba(123,104,238,.2) 55%,rgba(253,186,92,.14)),var(--glass)!important;border:1px solid rgba(255,255,255,.14)!important;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)!important}
-.store::before{content:"";position:absolute;right:-40px;top:-40px;width:140px;height:140px;border-radius:50%;background:radial-gradient(circle,rgba(24,176,122,.45),transparent 70%);pointer-events:none}
-.st{font-size:18px!important;font-weight:700!important}
-.seg{height:16px!important;border-radius:999px!important;background:rgba(0,0,0,.4)!important;box-shadow:inset 0 1px 3px rgba(0,0,0,.6)}
-.seg i{border-radius:999px!important;box-shadow:0 0 14px color-mix(in srgb,var(--c) 70%,transparent)}
-.legend>*{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.08)}
-
-/* Selection bar */
-.bulk:not([hidden]){position:sticky;bottom:14px;z-index:20;padding:10px 14px;border-radius:18px;background:rgba(20,20,26,.92);border:1px solid rgba(123,104,238,.35);box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 26px rgba(123,104,238,.18);animation:fadeUp .3s cubic-bezier(.34,1.56,.64,1) backwards}
-.bulk .bn{color:var(--green);font-weight:700}
 
 /* Drive-style file list */
 .ftab-wrap{overflow-x:auto;border-radius:18px;background:var(--glass);border:1px solid rgba(255,255,255,.10);box-shadow:0 18px 40px rgba(0,0,0,.3)}
