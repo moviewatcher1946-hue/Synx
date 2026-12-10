@@ -14,8 +14,27 @@ import {initMotion} from "./motion.js";
 
 const bot=initAssistant();
 initNav(bot.open);initFolders();initUploader();initPlayer();initPreview();initMotion();
+
+// Delete on one file: move it to Trash, or delete it forever when it is already in Trash.
+// Same API calls as the bulk Delete in files.js. It does not open the assistant.
+async function deleteOne(f){
+ if(state.demo)return say("Demo mode: nothing was changed.");
+ const trash=state.view==="Trash";
+ if(trash&&!confirm(`Delete "${f.name}.${f.ext}" forever? This cannot be undone.`))return;
+ const parts=(f.parts||[{acc:f.acc,id:f.id}]).map(p=>({acc:p.acc,id:p.id}));
+ say(trash?"Deleting forever…":"Moving to Trash…");
+ try{
+  if(trash)await api.remove(parts);
+  else await api.setTrashed(parts,true);
+  say(trash?`Deleted ${f.name} forever.`:`Moved to Trash: ${f.name}.`);
+ }catch(e){say(e.message,true)}
+ state.selected=new Set([...state.selected].filter(id=>id!==f.id));
+ await load();
+ if(state.view==="Shared"||state.view==="Trash")await loadView(state.view);
+}
+
 initFiles({
- onDelete:f=>{bot.open(true);bot.ask(f)},
+ onDelete:deleteOne,
  onPreview:f=>{if(state.demo)return say("Demo mode: previews use your own files.");openPreview(f)},
  onPlay:f=>{if(state.demo)return say("Demo mode: playback is disabled.");openPlayer(f)},
  onDownload:async f=>{
