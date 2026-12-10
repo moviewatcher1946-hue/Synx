@@ -74,14 +74,21 @@ addEventListener("keydown",e=>{
  if(e.key==="/"&&!typing&&!e.ctrlKey&&!e.metaKey){e.preventDefault();$("q")?.focus();return}
  if(e.key==="Escape"){
   const pv=$("pvm");if(pv&&!pv.hidden){pv.querySelector("#pvClose")?.click();return}
-  if(state.selected.size){state.selected=new Set();state.pendingBulk=null;state.selected=new Set();return emit2()}
+  if(state.selected.size){state.selected=new Set();state.pendingBulk=null;renderFiles();return}
  }
 });
-function emit2(){ // re-render after clearing the selection
- document.querySelector("#files")?.dispatchEvent(new Event("refresh"));
- onChangeRefresh();
+
+// Continuous updates: refresh the dashboard every 30 seconds while the tab is open and visible.
+// Skipped while you are renaming a drive, so the rename box is not wiped out.
+const REFRESH_MS=30000;
+let refreshing=false;
+async function refreshLive(){
+ if(refreshing||document.visibilityState!=="visible"||state.demo||state.renaming)return;
+ refreshing=true;
+ try{await load()}finally{refreshing=false}
 }
-function onChangeRefresh(){renderFiles()}
+setInterval(refreshLive,REFRESH_MS);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshLive()});
 
 // Starting up: check the drives. load() falls back to sample data when the server can't be reached,
 // so the banner checks state.demo, not state.loaded.
