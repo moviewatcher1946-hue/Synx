@@ -71,13 +71,15 @@ onChange(()=>{renderStorage();renderFolders();renderFiles();$("demoBar").hidden=
  if(q==="ok")say("Google account connected.");else if(q)say(q,true);
  if(q)history.replaceState(null,"",location.pathname);}
 
-// Starting up: check the drives, then hide the banner once they are loaded (or say it failed).
+// Starting up: check the drives. load() falls back to sample data when the server can't be reached,
+// so the banner checks state.demo, not state.loaded.
 showBanner("Starting Synx… running diagnostics on your drives");
 Promise.resolve(load())
  .then(()=>{
-  if(state.loaded)hideBanner();
-  else showBanner("Couldn't load your drives. Refresh the page to try again.",true);
+  if(!state.demo)hideBanner();
+  else if(state.locked)showBanner("Sign in to see your drives.",true);
+  else showBanner("Couldn't reach your drives. Refresh the page to try again.",true);
  })
- .catch(()=>showBanner("Couldn't load your drives. Refresh the page to try again.",true));
+ .catch(()=>showBanner("Couldn't reach your drives. Refresh the page to try again.",true));
 
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(e=>console.warn("Playback unavailable:",e));
