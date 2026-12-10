@@ -51,6 +51,7 @@ function renderBulk(L){
 }
 
 // Folder navigation for Overview: a breadcrumb trail to go back up, and the subfolders of the current folder.
+// Uses its own box (#browseBox). It must not reuse #browse, which is the Upload button.
 let styled=false;
 function renderBrowse(sel){
  if(!styled){styled=true;const s=document.createElement("style");s.textContent=`
@@ -63,8 +64,8 @@ function renderBrowse(sel){
   .subs{display:flex;flex-wrap:wrap;gap:8px}
   .sub{border-radius:12px;padding:8px 12px;font:inherit;font-size:14px;color:var(--text);cursor:pointer;border:1px solid var(--line)}
   .sub:hover{border-color:var(--c,var(--green))}`;document.head.appendChild(s)}
- let box=$("browse");
- if(!box){box=document.createElement("div");box.id="browse";box.className="browse";$("files").before(box)}
+ let box=$("browseBox");
+ if(!box){box=document.createElement("div");box.id="browseBox";box.className="browse";$("files").before(box)}
  const dir=state.dir||"",parts=dir?dir.split("/"):[];
  const crumbs=[`<button class="crumb" data-dir="">${esc(nm(sel))}</button>`,...parts.map((p,i)=>`<button class="crumb" data-dir="${esc(parts.slice(0,i+1).join("/"))}">${esc(p)}</button>`)];
  const subs=(state.folders||[]).filter(f=>f.acc===sel&&(f.parent||"")===dir).sort((a,b)=>a.name.localeCompare(b.name));
@@ -121,11 +122,11 @@ export function renderFiles(){
  $("backF").hidden=!overview;
  const show=!overview||!!sel;
  $("filesSec").hidden=!show;
- if(!show){const b=$("browse");if(b)b.hidden=true;return}
+ if(!show){const b=$("browseBox");if(b)b.hidden=true;return}
  // A different account starts at its root.
  if(state.browseAcc!==sel){state.browseAcc=sel;state.dir=""}
  $("filesTitle").textContent=overview?`Files in ${nm(sel)}`:v;
- if(overview&&sel)renderBrowse(sel);else{const b=$("browse");if(b)b.hidden=true}
+ if(overview&&sel)renderBrowse(sel);else{const b=$("browseBox");if(b)b.hidden=true}
  const L=visibleList();
  renderBulk(L);
  $("files").className="files"+(state.listP?" list":"");
