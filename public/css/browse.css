@@ -1,0 +1,14 @@
+/* Folder area (Google Drive style). Lives in a real stylesheet because the CSP blocks <style> tags added from JavaScript. */
+.browse{margin:0 0 20px;display:flex;flex-direction:column;gap:12px}
+.browse[hidden]{display:none}
+.dhead2{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+.dhead2 b{color:var(--text);font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.back{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:none;border:0;color:var(--text);cursor:pointer;font-size:18px;flex:none;padding:0}
+.back:hover{background:rgba(255,255,255,.07)}
+.flabel{font-size:13px;color:var(--muted);font-weight:500;margin-top:4px}
+.fgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.ftile{display:flex;align-items:center;gap:12px;min-height:56px;padding:12px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--line);box-shadow:var(--hi);color:var(--text);font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .15s cubic-bezier(.34,1.56,.64,1);min-width:0}
+.ftile:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.2);transform:translateY(-2px)}
+.ftile:active{transform:scale(.97)}
+.ftile .fico{width:24px;height:24px;flex:none;fill:#9AA0A6;display:block}
+.ftile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
