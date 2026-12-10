@@ -15,5 +15,5 @@
 .ftile{display:flex;align-items:center;gap:12px;min-height:56px;padding:12px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--line);box-shadow:var(--hi);color:var(--text);font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .15s cubic-bezier(.34,1.56,.64,1);min-width:0}
 .ftile:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.2);transform:translateY(-2px)}
 .ftile:active{transform:scale(.97)}
-.ftile .fico{width:24px;height:24px;flex:none;fill:#9AA0A6;display:block}
+.ftile svg{width:24px;height:24px;flex:none;fill:#9AA0A6;display:block}
 .ftile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
