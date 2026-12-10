@@ -71,14 +71,26 @@
   <form id="chat"><input id="p" placeholder="Ask about your files" autocomplete="off" aria-label="Message the assistant"><button class="btn go" type="submit">Send</button></form>
 </aside>
 <dialog id="player" aria-label="Video player">
-  <div class="pl-head"><span id="plTitle"></span><button class="del" id="plClose" aria-label="Close player">Close</button></div>
-  <video id="pv" controls preload="metadata" playsinline></video>
-  <div class="pl-bar">
-    <button class="del" id="plBack">−10 s</button><button class="del" id="plFwd">+10 s</button>
-    <label>Speed <select id="plRate"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
-    <span class="pl-info" id="plInfo"></span>
+  <div class="pl-head"><span id="plTitle"></span><button class="pl-x" id="plClose" aria-label="Close player">Close</button></div>
+  <div class="pl-stage" id="plStage">
+    <video id="pv" playsinline preload="metadata"></video>
+    <div class="pl-spin" id="plSpin" hidden aria-hidden="true"><i></i></div>
+    <button class="pl-big" id="plBig" aria-label="Play"></button>
+    <div class="pl-ctrl" id="plCtrl">
+      <div class="pl-seek"><input type="range" id="plSeek" min="0" max="1000" value="0" step="1" aria-label="Seek"></div>
+      <div class="pl-row">
+        <button class="pl-b" id="plPlay" aria-label="Play"></button>
+        <button class="pl-b" id="plBack" aria-label="Back 10 seconds"></button>
+        <button class="pl-b" id="plFwd" aria-label="Forward 10 seconds"></button>
+        <span class="pl-time" id="plTime">0:00 / 0:00</span>
+        <span class="pl-grow"></span>
+        <input type="range" id="plVol" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+        <select id="plRate" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+        <button class="pl-b" id="plFs" aria-label="Full screen"></button>
+      </div>
+    </div>
   </div>
-  <p class="pl-keys">Space play/pause · ←/→ 10 s · ↑/↓ volume · M mute · F fullscreen</p>
+  <p class="pl-info" id="plInfo"></p>
 </dialog>
 <div id="pvm" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle"><div class="pvbox glass"><div class="pvhead"><span id="pvTitle"></span><button class="del" id="pvClose" aria-label="Close preview">Close</button></div><div id="pvBody" class="pvbody"></div></div></div>
 <script type="module" src="/js/main.js"></script>
