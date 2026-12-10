@@ -55,21 +55,24 @@ function renderBulk(L){
 let styled=false;
 function renderBrowse(sel){
  if(!styled){styled=true;const s=document.createElement("style");s.textContent=`
-  .browse{margin:0 0 14px;display:flex;flex-direction:column;gap:10px}
-  .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13px;color:var(--muted)}
-  .crumb{background:none;border:0;color:var(--text);padding:4px 6px;border-radius:8px;font:inherit;cursor:pointer}
-  .crumb:hover{background:rgba(255,255,255,.06)}
-  .crumb:last-child{font-weight:600}
-  .sep{opacity:.5}
-  .subs{display:flex;flex-wrap:wrap;gap:8px}
-  .sub{border-radius:12px;padding:8px 12px;font:inherit;font-size:14px;color:var(--text);cursor:pointer;border:1px solid var(--line)}
-  .sub:hover{border-color:var(--c,var(--green))}`;document.head.appendChild(s)}
+  .browse{margin:0 0 18px;display:flex;flex-direction:column;gap:14px}
+  .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+  .crumb{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--muted);padding:6px 12px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
+  .crumb:hover{background:rgba(255,255,255,.1);color:var(--text)}
+  .crumb:last-child{color:var(--text);background:var(--glass);box-shadow:var(--hi);font-weight:600}
+  .sep{opacity:.4;padding:0 2px}
+  .subs{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+  .sub{display:flex;align-items:center;gap:10px;min-height:52px;padding:12px 14px;border-radius:16px;font:inherit;font-size:14px;font-weight:500;color:var(--text);text-align:left;cursor:pointer;background:var(--glass);border:1px solid var(--line);box-shadow:var(--hi);overflow:hidden;transition:transform .2s cubic-bezier(.34,1.56,.64,1),border-color .2s}
+  .sub::before{content:"";flex:none;width:22px;height:18px;border-radius:4px 4px 3px 3px;background:var(--c,var(--green));opacity:.85}
+  .sub span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .sub:hover{border-color:var(--c,var(--green));transform:translateY(-2px)}
+  .sub:active{transform:scale(.97)}`;document.head.appendChild(s)}
  let box=$("browseBox");
  if(!box){box=document.createElement("div");box.id="browseBox";box.className="browse";$("files").before(box)}
  const dir=state.dir||"",parts=dir?dir.split("/"):[];
  const crumbs=[`<button class="crumb" data-dir="">${esc(nm(sel))}</button>`,...parts.map((p,i)=>`<button class="crumb" data-dir="${esc(parts.slice(0,i+1).join("/"))}">${esc(p)}</button>`)];
  const subs=(state.folders||[]).filter(f=>f.acc===sel&&(f.parent||"")===dir).sort((a,b)=>a.name.localeCompare(b.name));
- box.innerHTML=`<div class="crumbs">${crumbs.join('<span class="sep">/</span>')}</div>`+(subs.length?`<div class="subs">${subs.map(f=>`<button class="sub glass" data-dir="${esc(f.path)}">${esc(f.name)}</button>`).join("")}</div>`:"");
+ box.innerHTML=`<div class="crumbs">${crumbs.join('<span class="sep">/</span>')}</div>`+(subs.length?`<div class="subs">${subs.map(f=>`<button class="sub glass" data-dir="${esc(f.path)}" title="${esc(f.name)}"><span>${esc(f.name)}</span></button>`).join("")}</div>`:"");
  box.hidden=false;
 }
 
