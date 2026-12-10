@@ -176,8 +176,8 @@ async function uploadPart(p,file,prio,report){
  }
 }
 
-export async function upload(file,onProgress){
- const plan=await api.plan({name:file.name,size:file.size,mime:file.type||"application/octet-stream"});
+export async function upload(file,onProgress,folder=""){
+ const plan=await api.plan({name:file.name,size:file.size,mime:file.type||"application/octet-stream",folder});
  const done=[],sent=new Array(plan.parts.length).fill(0),mine=++seq*1e4; // earlier files, then earlier parts, go first
  const tick=()=>onProgress?.(sent.reduce((a,b)=>a+b,0)/file.size);
  // Every part is started at once: each has its own resumable session. The gate decides how many send at a time.

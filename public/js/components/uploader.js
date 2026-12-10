@@ -1,20 +1,5 @@
 import {$,say,fmtRate,fmtEta} from "../utils.js";import {createMeter} from "../gate.js";import {calm} from "../motion.js";import {state,load} from "../state.js";import {upload} from "../drive.js";
-
-// Read every file under a dropped folder (recursive). Falls back to plain files when the browser has no entry API.
-async function fromDrop(dt){
- const items=[...(dt.items||[])].filter(i=>i.kind==="file");
- if(!items.length||!items[0].webkitGetAsEntry)return [...dt.files];
- const out=[];
- const walk=async entry=>{
-  if(entry.isFile){out.push(await new Promise((res,rej)=>entry.file(res,rej)))}
-  else if(entry.isDirectory){
-   const reader=entry.createReader();
-   for(;;){const batch=await new Promise((res,rej)=>reader.readEntries(res,rej));if(!batch.length)break;for(const e of batch)await walk(e)}
-  }
- };
- for(const it of items){const e=it.webkitGetAsEntry();if(e)await walk(e)}
- return out;
-}
+import {fromDrop,fromPicker} from "../paths.js";
 
 let barRun=0; // lets a new upload cancel the previous one's pending hide
 export function initUploader(){
@@ -22,15 +7,15 @@ export function initUploader(){
  let busy=false;
  // Several files run at once; the adaptive gate in drive.js decides how many streams actually send.
  async function go(files){
-  files=[...files].filter(Boolean);
+  files=[...files].filter(x=>x&&x.file).map(x=>({file:x.file,dir:x.dir||""}));
   if(!files.length)return;
   if(state.demo)return say(`Selected ${files.length} file${files.length>1?"s":""}. Demo mode: nothing was uploaded.`);
   if(busy)return say("Still uploading the previous batch. Wait for it to finish.",true);
   busy=true;let ok=0,failed=[];
-  const total=files.reduce((s,f)=>s+f.size,0)||1;
+  const total=files.reduce((s,f)=>s+f.file.size,0)||1;
   const frac=files.map(()=>0);
   const meter=createMeter();let lastUi=0;
-  const doneBytes=()=>frac.reduce((s,x,i)=>s+x*files[i].size,0);
+  const doneBytes=()=>frac.reduce((s,x,i)=>s+x*files[i].file.size,0);
   const ring=bar.querySelector(".donut"),sp=$("sSpeed"),se=$("sEta"),sf=$("sFiles"),sb=$("sBad"),sbb=$("sBadBox");
   // The arc glides via CSS; the number eases toward its target so it counts instead of jumping.
   let shown=0,want=0,raf=0;const label=ring.querySelector("b");
@@ -51,8 +36,8 @@ export function initUploader(){
   const worker=async()=>{
    for(;;){
     const i=next++;if(i>=files.length)return;
-    try{await upload(files[i],p=>{frac[i]=p;pump();status()});frac[i]=1;ok++}
-    catch(e){frac[i]=0;failed.push(`${files[i].name} (${e.message})`)}
+    try{await upload(files[i].file,p=>{frac[i]=p;pump();status()},files[i].dir);frac[i]=1;ok++}
+    catch(e){frac[i]=0;failed.push(`${files[i].dir?files[i].dir+"/":""}${files[i].file.name} (${e.message})`)}
     pump();status(true);
    }
   };
@@ -104,8 +89,8 @@ export function initUploader(){
  document.addEventListener("pointerdown",e=>{if(isOpen()&&!menu.contains(e.target)&&!btns.some(b=>b.contains(e.target)))hide()});
  addEventListener("keydown",e=>{if(e.key==="Escape")hide()});
 
- $("file").onchange=e=>{go(e.target.files);e.target.value=""};
- $("dir").onchange=e=>{go(e.target.files);e.target.value=""};
+ $("file").onchange=e=>{go(fromPicker(e.target.files));e.target.value=""};
+ $("dir").onchange=e=>{go(fromPicker(e.target.files));e.target.value=""};
  dz.ondragover=e=>{e.preventDefault();dz.classList.add("over")};
  dz.ondragleave=()=>dz.classList.remove("over");
  dz.ondrop=async e=>{e.preventDefault();dz.classList.remove("over");go(await fromDrop(e.dataTransfer))};
