@@ -50,10 +50,15 @@ export function toFiles(rows,pathOf=()=>""){
 }
 
 export async function buildOverview(){
- const rows=(await Promise.all((await store.list()).map(async a=>{try{const [q,fs,ds]=await Promise.all([G.quota(a),G.files(a),G.folders(a)]);return {a,q,fs,ds}}catch{return null}}))).filter(Boolean);
+ // An account whose Drive calls fail is left out of the dashboard, but the error is logged and returned, not hidden.
+ const errors=[];
+ const rows=(await Promise.all((await store.list()).map(async a=>{
+  try{const [q,fs,ds]=await Promise.all([G.quota(a),G.files(a),G.folders(a)]);return {a,q,fs,ds}}
+  catch(e){console.error("overview: account",a.k,"failed:",e.message);errors.push({acc:a.k,error:e.message});return null}
+ }))).filter(Boolean);
  const {folders,pathOf}=folderPaths(rows.map(r=>({a:r.a,ds:r.ds})));
  const files=toFiles(rows,pathOf);
  const types=Object.entries(COLORS).map(([n,c])=>({n,c,u:files.filter(f=>f.type===n).reduce((s,f)=>s+f.gb,0)}));
  const accounts=rows.map(({a,q,fs})=>({k:a.k,n:a.n,c:a.c,icon:a.icon||null,u:q.used/GB,limit:q.limit/GB,cnt:fs.length}));
- return {accounts,files,types,folders};
+ return {accounts,files,types,folders,errors};
 }
