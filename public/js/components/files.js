@@ -50,28 +50,34 @@ function renderBulk(L){
  bulk.innerHTML=`<button class="btn" data-bulk="all">Select all</button>${n?`<button class="btn" data-bulk="clear">Clear</button><span class="bn">${n} selected</span>`:""}<span class="grow"></span>${acts}`;
 }
 
-// Subfolders of the open folder, shown as cards. Inside a subfolder, an Up button goes back one level.
+// Google Drive style folder area. Subfolders of the open folder appear as folder tiles under a "Folders" heading.
+// Inside a subfolder, a back arrow goes up one level, and the current folder name is shown as the heading.
 // Uses its own box (#browseBox). It must not reuse #browse, which is the Upload button.
+const FOLDER_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>';
 let styled=false;
 function renderBrowse(sel){
  if(!styled){styled=true;const s=document.createElement("style");s.textContent=`
-  .browse{margin:0 0 18px;display:flex;flex-direction:column;gap:12px}
-  .subs{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
-  .sub{display:flex;align-items:center;gap:10px;min-height:52px;padding:12px 14px;border-radius:16px;font:inherit;font-size:14px;font-weight:500;color:var(--text);text-align:left;cursor:pointer;background:var(--glass);border:1px solid var(--line);box-shadow:var(--hi);overflow:hidden;transition:transform .2s cubic-bezier(.34,1.56,.64,1),border-color .2s}
-  .sub::before{content:"";flex:none;width:22px;height:18px;border-radius:4px 4px 3px 3px;background:var(--c,var(--green));opacity:.85}
-  .sub span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-  .sub:hover{border-color:var(--c,var(--green));transform:translateY(-2px)}
-  .sub:active{transform:scale(.97)}
-  .sub.up{width:max-content;background:none;color:var(--muted)}
-  .sub.up::before{background:none;content:"\\2190";width:auto;height:auto;opacity:1;color:var(--muted)}`;document.head.appendChild(s)}
+  .browse{margin:0 0 20px;display:flex;flex-direction:column;gap:12px}
+  .dhead2{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
+  .dhead2 b{color:var(--text);font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .back{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:none;border:0;color:var(--text);cursor:pointer;font-size:18px;flex:none}
+  .back:hover{background:rgba(255,255,255,.07)}
+  .fgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+  .ftile{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--glass);border:1px solid var(--line);color:var(--text);font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
+  .ftile:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.2)}
+  .ftile svg{width:24px;height:24px;flex:none;fill:var(--c,#9AA0A6)}
+  .ftile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .flabel{font-size:13px;color:var(--muted);font-weight:500;margin-top:4px}`;document.head.appendChild(s)}
  let box=$("browseBox");
  if(!box){box=document.createElement("div");box.id="browseBox";box.className="browse";$("files").before(box)}
  const dir=state.dir||"";
- const up=dir?`<button class="sub glass up" data-dir="${esc(dir.includes("/")?dir.slice(0,dir.lastIndexOf("/")):"")}" title="Go up one level"><span>Up</span></button>`:"";
+ const name=dir?dir.split("/").pop():nm(sel);
+ const parent=dir.includes("/")?dir.slice(0,dir.lastIndexOf("/")):"";
+ const head=`<div class="dhead2">${dir?`<button class="back" data-dir="${esc(parent)}" aria-label="Back" title="Back">←</button>`:""}<b>${esc(name)}</b></div>`;
  const subs=(state.folders||[]).filter(f=>f.acc===sel&&(f.parent||"")===dir).sort((a,b)=>a.name.localeCompare(b.name));
- const cards=subs.map(f=>`<button class="sub glass" data-dir="${esc(f.path)}" title="${esc(f.name)}"><span>${esc(f.name)}</span></button>`).join("");
- box.innerHTML=(up||cards)?`<div class="subs">${up}${cards}</div>`:"";
- box.hidden=!(up||cards);
+ const tiles=subs.length?`<div class="flabel">Folders</div><div class="fgrid">${subs.map(f=>`<button class="ftile" data-dir="${esc(f.path)}" title="${esc(f.name)}" style="--c:#9AA0A6">${FOLDER_SVG}<span>${esc(f.name)}</span></button>`).join("")}</div>`:"";
+ box.innerHTML=head+tiles;
+ box.hidden=false;
 }
 
 function card(f,i){
@@ -87,7 +93,7 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  views("vP",false,v=>{state.listP=v;emit()});
  $("q").oninput=e=>{state.q=e.target.value.toLowerCase();emit()};
  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{state.src=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b));emit()});
- // Subfolder cards and the Up button move into that folder.
+ // Folder tiles and the back arrow move into that folder.
  $("filesSec").addEventListener("click",e=>{
   const d=e.target.closest("[data-dir]");if(!d)return;
   state.dir=d.dataset.dir||"";state.selected=new Set();emit();
