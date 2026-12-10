@@ -23,10 +23,7 @@ function showBanner(text,isErr){
   banner.id="statusBanner";
   banner.setAttribute("role","status");
   banner.style.cssText="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;font-size:14px;background:rgba(20,20,26,.92);border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.4);color:#e8e8ee;max-width:calc(100% - 32px)";
-  banner.innerHTML='<span class="sb-dot" style="width:8px;height:8px;border-radius:50%;background:#18B07A;flex:none;animation:sbpulse 1s ease-in-out infinite"></span><span class="sb-text"></span>';
-  const st=document.createElement("style");
-  st.textContent="@keyframes sbpulse{0%,100%{opacity:.3}50%{opacity:1}}";
-  document.head.appendChild(st);
+  banner.innerHTML='<span class="sb-dot" style="width:8px;height:8px;border-radius:50%;background:#18B07A;flex:none"></span><span class="sb-text"></span>';
   document.body.appendChild(banner);
  }
  banner.querySelector(".sb-text").textContent=text;
@@ -70,6 +67,21 @@ onChange(()=>{renderStorage();renderFolders();renderFiles();$("demoBar").hidden=
 {const q=new URLSearchParams(location.search).get("connect");
  if(q==="ok")say("Google account connected.");else if(q)say(q,true);
  if(q)history.replaceState(null,"",location.pathname);}
+
+// Keyboard shortcuts: "/" jumps to search (not while typing), Esc closes the top layer and clears the selection.
+addEventListener("keydown",e=>{
+ const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||"")||document.activeElement?.isContentEditable;
+ if(e.key==="/"&&!typing&&!e.ctrlKey&&!e.metaKey){e.preventDefault();$("q")?.focus();return}
+ if(e.key==="Escape"){
+  const pv=$("pvm");if(pv&&!pv.hidden){pv.querySelector("#pvClose")?.click();return}
+  if(state.selected.size){state.selected=new Set();state.pendingBulk=null;state.selected=new Set();return emit2()}
+ }
+});
+function emit2(){ // re-render after clearing the selection
+ document.querySelector("#files")?.dispatchEvent(new Event("refresh"));
+ onChangeRefresh();
+}
+function onChangeRefresh(){renderFiles()}
 
 // Starting up: check the drives. load() falls back to sample data when the server can't be reached,
 // so the banner checks state.demo, not state.loaded.
