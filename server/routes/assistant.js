@@ -37,6 +37,17 @@ const readJson = (raw) => {
   throw new Error("Assistant returned an unreadable response.");
 };
 
+// Lists active Qwen chat models from Groq (newest-looking names first), skipping audio and guard models.
+async function listQwenModels() {
+  const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${cfg.groq}` } });
+  if (!r.ok) return [];
+  const j = await r.json();
+  return (j.data || [])
+    .map(m => m.id)
+    .filter(id => /qwen/i.test(id) && !/whisper|guard|tts|vision|vl\b/i.test(id))
+    .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+}
+
 r.post("/assistant", requireAuth, async (req, res) => {
   const message = String(req.body?.message ?? "").trim().slice(0, MAX_MESSAGE_LEN);
   if (!message) {
@@ -106,6 +117,15 @@ r.post("/assistant", requireAuth, async (req, res) => {
       }
       if (up.ok) { upstream = up; break; }
       lastErr = `${model}: ${(await up.text().catch(() => "")).slice(0, 200)}`;
+    }
+    // Model names on Groq change. If none of ours work, ask Groq which models are live and use a Qwen one.
+    if (!upstream) {
+      const live = await listQwenModels().catch(() => []);
+      for (const model of live.filter(m => !models.includes(m)).slice(0, 3)) {
+        const up = await send(model, false);
+        if (up.ok) { upstream = up; break; }
+        lastErr = `${model}: ${(await up.text().catch(() => "")).slice(0, 200)}`;
+      }
     }
     if (!upstream) {
       console.error("No usable Groq model:", lastErr);

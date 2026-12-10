@@ -33,11 +33,13 @@ try{
  // 1) a file in nested folders: folders created, session carries the innermost folder id
  let r=await post({name:"c.jpg",size:1234,mime:"image/jpeg",folder:"Photos/2024/Trip"});
  assert.equal(r.status,200,await r.clone().text());
- const plan=await r.json();
+ const plan=(await r.text()).trim().split("\n").map(l=>JSON.parse(l));
+ assert.equal(plan[0].count,1);
+ assert.equal(plan.length,2);
  assert.deepEqual(created,["Photos","2024","Trip"]);
  assert.equal(sessions.at(-1).parents[0],"folder-Trip","file goes in the innermost folder");
  assert.equal(sessions.at(-1).name,"c.jpg");
- assert.equal(plan.parts.length>=1,true);
+ assert.ok(plan[1].part.sessionUrl);
  // 2) a file with no folder goes to My Drive root (no parents set)
  r=await post({name:"top.txt",size:10,mime:"text/plain"});
  assert.equal(r.status,200);
