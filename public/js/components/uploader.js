@@ -1,4 +1,4 @@
-import {$,say,fmtRate,fmtEta} from "../utils.js";import {createMeter} from "../gate.js";import {calm} from "../motion.js";import {state,load} from "../state.js";import {upload} from "../drive.js";
+import {$,say,fmtRate,fmtEta} from "../utils.js";import {createMeter} from "../gate.js";import {calm} from "../motion.js";import {state,load} from "../state.js";import {upload,createFolder} from "../drive.js";
 import {fromDrop,fromPicker} from "../paths.js";
 
 let barRun=0; // lets a new upload cancel the previous one's pending hide
@@ -6,12 +6,25 @@ export function initUploader(){
  const dz=$("drop"),bar=$("bar");
  let busy=false;
  // Several files run at once; the adaptive gate in drive.js decides how many streams actually send.
- async function go(files){
-  files=[...files].filter(x=>x&&x.file).map(x=>({file:x.file,dir:x.dir||""}));
-  if(!files.length)return;
-  if(state.demo)return say(`Selected ${files.length} file${files.length>1?"s":""}. Demo mode: nothing was uploaded.`);
+ // Items are either files ({file,dir}) or empty folders ({file:null,dir,empty:true}). Empty folders are created first.
+ async function go(items){
+  const all=[...items].filter(x=>x&&(x.file||x.empty));
+  const emptyDirs=[...new Set(all.filter(x=>x.empty).map(x=>x.dir))];
+  const files=all.filter(x=>x.file).map(x=>({file:x.file,dir:x.dir||""}));
+  if(!files.length&&!emptyDirs.length)return;
+  if(state.demo)return say(`Selected ${files.length} file${files.length!==1?"s":""}${emptyDirs.length?` and ${emptyDirs.length} folder${emptyDirs.length>1?"s":""}`:""}. Demo mode: nothing was uploaded.`);
   if(busy)return say("Still uploading the previous batch. Wait for it to finish.",true);
-  busy=true;let ok=0,failed=[];
+  busy=true;let ok=0,failed=[],made=0;
+  for(const d of emptyDirs){
+   try{await createFolder(d);made++}
+   catch(e){failed.push(`${d} (folder: ${e.message})`)}
+  }
+  if(!files.length){
+   busy=false;await load();
+   if(failed.length)say(`Created ${made} of ${emptyDirs.length} folders. Failed: ${failed.join(", ")}`,true);
+   else say(`Created ${made} folder${made!==1?"s":""}.`);
+   return;
+  }
   const total=files.reduce((s,f)=>s+f.file.size,0)||1;
   const frac=files.map(()=>0);
   const meter=createMeter();let lastUi=0;
@@ -49,8 +62,9 @@ export function initUploader(){
    setTimeout(()=>{if(my!==barRun)return;bar.classList.add("out");setTimeout(()=>{if(my!==barRun)return;bar.hidden=true;bar.classList.remove("out");ring.classList.remove("done");setBar(0,true);sp.textContent=se.textContent="\u2013"},calm?0:300)},ok&&!calm?900:0);
   }
   await load();
-  if(failed.length)say(`Uploaded ${ok} of ${files.length}. Failed: ${failed.join(", ")}`,true);
-  else say(`Uploaded ${ok} file${ok>1?"s":""}.`); // peak-end: the success message pops
+  const folderNote=emptyDirs.length?`, created ${made} folder${made!==1?"s":""}`:"";
+  if(failed.length)say(`Uploaded ${ok} of ${files.length}${folderNote}. Failed: ${failed.join(", ")}`,true);
+  else say(`Uploaded ${ok} file${ok!==1?"s":""}${folderNote}.`); // peak-end: the success message pops
  }
 
  // Upload popup: hover (mouse) or press-and-hold (touch) opens Files / Folder next to the button.

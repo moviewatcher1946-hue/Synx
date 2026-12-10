@@ -28,6 +28,7 @@ export const api={
  rename:(k,n)=>post(`/api/accounts/${k}`,{name:n},"PATCH"),
  icon:(k,icon)=>post(`/api/accounts/${k}`,{icon},"PATCH"),
  plan:b=>post("/api/upload/plan",b),
+ folder:dir=>post("/api/folder",{dir}),
  remove:parts=>post("/api/files/delete",{parts}),
  setTrashed:(parts,trashed)=>post("/api/files/trashed",{parts,trashed}),
  view:n=>j(`/api/view/${n}`),

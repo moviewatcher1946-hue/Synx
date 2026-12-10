@@ -17,6 +17,12 @@ function token(k,fresh){
  return pending[k]??=api.token(k).then(r=>{cache[k]={t:r.accessToken,exp:Date.now()+r.expiresIn*1000};return r.accessToken}).finally(()=>{delete pending[k]});
 }
 
+// ---------- folders ----------
+// Creates an empty folder (one with no files in it) on Drive, so it appears even if nothing goes inside it.
+export async function createFolder(dir){
+ await api.folder(dir);
+}
+
 // ---------- download ----------
 const dlGate=createGate({start:12,min:3,max:32});
 async function httpError(r){
@@ -176,8 +182,15 @@ async function uploadPart(p,file,prio,report){
  }
 }
 
+// Uploads one file. The server streams the plan (one line per part, each with its Drive session), so parts start
+// as soon as their session is ready instead of after the whole plan. `folder` is the path the file goes in.
 export async function upload(file,onProgress,folder=""){
- const plan=await api.plan({name:file.name,size:file.size,mime:file.type||"application/octet-stream",folder});
+ const parts=[];let count=-1;
+ await api.planStream({name:file.name,size:file.size,mime:file.type||"application/octet-stream",folder},
+  h=>{count=h.count},
+  (i,part)=>{parts[i]=part});
+ if(count<0||parts.length!==count||parts.some(p=>!p))throw new Error("Upload plan incomplete. Try again.");
+ const plan={parts};
  const done=[],sent=new Array(plan.parts.length).fill(0),mine=++seq*1e4; // earlier files, then earlier parts, go first
  const tick=()=>onProgress?.(sent.reduce((a,b)=>a+b,0)/file.size);
  // Every part is started at once: each has its own resumable session. The gate decides how many send at a time.

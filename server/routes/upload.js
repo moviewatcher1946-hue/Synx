@@ -37,4 +37,20 @@ r.post("/upload/plan",requireAuth,async(req,res)=>{
   res.status(502).json({error:e.message});
  }
 });
+
+// Creates an empty folder on Drive (a folder with nothing in it yet). It goes on the account with the most free space.
+r.post("/folder",requireAuth,async(req,res)=>{
+ clearOverview();
+ let segs;
+ try{segs=folders.cleanDir(req.body?.dir)}catch(e){return res.status(e.status||400).json({error:e.message})}
+ if(!segs.length)return res.status(400).json({error:"Folder name missing"});
+ try{
+  const accs=await store.list();
+  if(!accs.length)return res.status(400).json({error:"Connect a Google account first."});
+  const ranked=await Promise.all(accs.map(async a=>{const q=await G.quota(a);return {a,free:q.limit-q.used}}));
+  ranked.sort((x,y)=>y.free-x.free);
+  await folders.folderPath(ranked[0].a,segs);
+  res.json({ok:true});
+ }catch(e){res.status(502).json({error:e.message})}
+});
 export default r;
