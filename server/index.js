@@ -20,6 +20,7 @@ app.use("/api",auth,accounts,files,upload,assistant,views);
 app.get(["/","/index.html"],(req,res)=>authed(req)?res.sendFile(path.join(pub,"index.html")):res.type("html").send(PAGE["home.html"])); // dashboard loads straight away; data needs sign-in
 app.get(["/privacy.html","/terms.html"],(req,res)=>res.type("html").send(PAGE[req.path.slice(1)]));
 app.get(["/sw.js","/sw-core.js"],(req,res)=>{res.set("Cache-Control","no-cache");res.sendFile(path.join(pub,req.path.slice(1)))});
-app.use(express.static(pub,{index:false}));
+// Code and styles must be re-checked on every visit, so a new deploy shows up on reload instead of a cached old copy.
+app.use(express.static(pub,{index:false,setHeaders:(res,file)=>{if(/\.(js|css|html)$/.test(file))res.set("Cache-Control","no-cache")}}));
 app.get("/healthz",(req,res)=>res.send("ok"));
 app.listen(cfg.port,()=>console.log(`Synx on ${cfg.origin}`));
