@@ -51,7 +51,9 @@ async function serve(req, url) {
 
   const range = want || { start: 0, end: total - 1 };
   const segments = planRange(parts, range.start, range.end);
-  let i = 0, reader = null;
+  let i = 0, reader = null, ahead = null;
+  // Start the next segment while the current one streams, so there is no gap at each file boundary.
+  const open = k => fetchSegment(segments[k]);
   const body = new ReadableStream({
     async pull(c) {
       try {
@@ -62,11 +64,16 @@ async function serve(req, url) {
             reader = null; i++;
           }
           if (i >= segments.length) { c.close(); return; }
-          reader = (await fetchSegment(segments[i])).body.getReader();
+          const cur = ahead ?? open(i); ahead = null;
+          reader = (await cur).body.getReader();
+          if (i + 1 < segments.length) { ahead = open(i + 1); ahead.catch(() => {}); }
         }
       } catch (err) { c.error(err); }
     },
-    cancel(reason) { if (reader) reader.cancel(reason); },
+    cancel(reason) {
+      if (reader) reader.cancel(reason);
+      if (ahead) ahead.then(r => r.body && r.body.cancel()).catch(() => {});
+    },
   });
 
   const headers = {

@@ -47,7 +47,7 @@ const data = new Uint8Array(S).map((_, i) => i % 251);
 const file = new Blob([data], {type:"video/mp4"}); Object.defineProperty(file, "name", {value:"clip.mp4"});
 const log = []; let step = 0;
 globalThis.fetch = async (url, opts = {}) => {
-  if (url === "/api/upload/plan") return new Response(JSON.stringify({id:"x",parts:[{acc:"a1",offset:0,size:S,sessionUrl:"https://session"}]}), {status:200,headers:{"Content-Type":"application/json"}});
+  if (url === "/api/upload/plan") return new Response(JSON.stringify({id:"x",count:1})+"\n"+JSON.stringify({i:0,part:{acc:"a1",offset:0,size:S,sessionUrl:"https://session"}})+"\n", {status:200,headers:{"Content-Type":"application/x-ndjson"}});
   const range = opts.headers?.["Content-Range"] ?? opts.headers?.get?.("Content-Range");
   log.push(range ?? "(none)");
   step++;

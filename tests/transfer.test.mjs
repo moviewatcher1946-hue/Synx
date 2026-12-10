@@ -131,7 +131,7 @@ tune.backoffMs = 2;
     }
   };
   tune.chunk = MiB;
-  globalThis.fetch = async url => new Response(JSON.stringify({id:"x", parts:[{acc:"a", offset:0, size:S, sessionUrl:"https://session"}]}), {status:200, headers:{"Content-Type":"application/json"}});
+  globalThis.fetch = async url => new Response(JSON.stringify({id:"x",count:1})+"\n"+JSON.stringify({i:0,part:{acc:"a",offset:0,size:S,sessionUrl:"https://session"}})+"\n", {status:200, headers:{"Content-Type":"application/x-ndjson"}});
   const seen = []; await upload(file, p => seen.push(p));
   assert.equal(seen.at(-1), 1);
   assert.ok(seen.every((p, i) => i === 0 || p >= 0) && seen.some(p => p > 0 && p < 1), "progress moves between chunk boundaries");
