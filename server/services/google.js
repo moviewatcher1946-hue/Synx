@@ -36,8 +36,17 @@ export const files=a=>listQ(a,"trashed=false and 'me' in owners and mimeType!='a
 export const setTrashed=(a,id,trashed)=>call(a,`${API}/files/${encodeURIComponent(id)}?fields=id`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({trashed})});
 export const remove=(a,id)=>call(a,`${API}/files/${encodeURIComponent(id)}`,{method:"DELETE"});
 // Origin must match the site so the BROWSER may PUT bytes to the returned session URL (CORS).
-export async function session(a,{name,size,mime,props}){
+export async function session(a,{name,size,mime,props,parent}){
  const {token}=await accessToken(a);
- const r=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json; charset=UTF-8","X-Upload-Content-Type":mime,"X-Upload-Content-Length":String(size),Origin:cfg.origin},body:JSON.stringify({name,appProperties:props})});
+ const r=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json; charset=UTF-8","X-Upload-Content-Type":mime,"X-Upload-Content-Length":String(size),Origin:cfg.origin},body:JSON.stringify({name,appProperties:props,...(parent?{parents:[parent]}:{})})});
  if(!r.ok)throw new Error(`Drive ${r.status}`);return r.headers.get("location");
+}
+// Finds a folder by name inside `parent` (or creates it). Drive allows duplicate names, so finding first avoids clutter.
+const q=s=>String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+export async function findOrCreateFolder(a,parent,name){
+ const Q=`mimeType='application/vnd.google-apps.folder' and trashed=false and name='${q(name)}' and '${parent}' in parents`;
+ const j=await(await call(a,`${API}/files?pageSize=1&fields=files(id)&q=${encodeURIComponent(Q)}`)).json();
+ if(j.files?.[0])return j.files[0].id;
+ const r=await call(a,`${API}/files?fields=id`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",parents:[parent]})});
+ return (await r.json()).id;
 }

@@ -1,11 +1,13 @@
 import {Router} from "express";import crypto from "node:crypto";import {requireAuth} from "../middleware/auth.js";
-import * as G from "../services/google.js";import * as store from "../services/store.js";import {planParts,MARGIN} from "../services/plan.js";import {createFreeSpace} from "../services/quota.js";
+import * as G from "../services/google.js";import * as store from "../services/store.js";import {planParts,MARGIN} from "../services/plan.js";import {createFreeSpace} from "../services/quota.js";import * as folders from "../services/folders.js";
 const r=Router();
 const space=createFreeSpace({load:G.quota,margin:MARGIN});
 const MAX_PROP=120; // Drive limits appProperties values to 124 bytes
 // Plan which account gets which byte range, open a resumable session per part, return the URLs. No file bytes touch this server.
 r.post("/upload/plan",requireAuth,async(req,res)=>{
  const {name,size,mime}=req.body||{};
+ let segs;
+ try{segs=folders.cleanDir(req.body?.folder)}catch(e){return res.status(e.status||400).json({error:e.message})}
  if(typeof name!=="string"||!name||name.length>255||!Number.isInteger(size)||size<=0)return res.status(400).json({error:"Invalid file"});
  try{
   const plan=await space.plan(await store.list(),size,planParts);
@@ -17,7 +19,11 @@ r.post("/upload/plan",requireAuth,async(req,res)=>{
   const parts=new Array(plan.length);let nextPart=0;
   const offsets=plan.map(p=>{const o=off;off+=p.size;return o});
   const lane=async()=>{for(;;){const i=nextPart++;if(i>=plan.length)return;const p=plan[i],offset=offsets[i];
-   const sessionUrl=await G.session(p.a,{name:pooled?`${name}.part${i+1}`:name,size:p.size,mime:pooled?"application/octet-stream":(mime||"application/octet-stream"),props:pooled?{pool:id,part:String(i),parts:String(plan.length),orig:name}:undefined});
+   const opts={name:pooled?`${name}.part${i+1}`:name,size:p.size,mime:pooled?"application/octet-stream":(mime||"application/octet-stream"),props:pooled?{pool:id,part:String(i),parts:String(plan.length),orig:name}:undefined};
+   // Put the file in its folder on this account. If Drive says the folder is gone, rebuild the path once and retry.
+   const open=async()=>G.session(p.a,{...opts,parent:segs.length?await folders.folderPath(p.a,segs):undefined});
+   let sessionUrl;
+   try{sessionUrl=await open()}catch(e){if(!segs.length)throw e;folders.forget(p.a.k);sessionUrl=await open()}
    parts[i]={acc:p.a.k,offset,size:p.size,sessionUrl};}};
   await Promise.all(Array.from({length:Math.min(8,plan.length)},lane));
   res.json({id,parts});
