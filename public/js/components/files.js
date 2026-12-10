@@ -7,8 +7,11 @@ const allFiles=()=>[...state.files,...state.viewFiles];
 // The list shown on the current page.
 function visibleList(){
  const v=state.view;let L;
- // Overview shows the files in the open folder of the selected account (the root when no folder is open).
- if(v==="Overview")L=state.files.filter(f=>(f.acc===state.accF||f.parts?.some(p=>p.acc===state.accF))&&(f.path||"")===(state.dir||"")).sort((a,b)=>b.gb-a.gb);
+ // Overview: with something typed in the search box, search every drive and folder.
+ // Otherwise show the files in the open folder of the selected account (the root when no folder is open).
+ if(v==="Overview")L=state.q
+  ?[...state.files].sort((a,b)=>b.gb-a.gb)
+  :state.files.filter(f=>(f.acc===state.accF||f.parts?.some(p=>p.acc===state.accF))&&(f.path||"")===(state.dir||"")).sort((a,b)=>b.gb-a.gb);
  else if(v==="Recent")L=[...state.files].sort((a,b)=>(b.modified||"").localeCompare(a.modified||"")).slice(0,200);
  else if(v==="Favorites")L=state.files.filter(f=>f.starred);
  else L=state.viewFiles; // Shared, Trash
@@ -122,23 +125,24 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
 
 export function renderFiles(){
  const v=state.view,overview=v==="Overview",sel=state.accF;
+ const searching=overview&&!!state.q;
  const phone=matchMedia("(max-width:900px)").matches,acc=state.accounts.find(a=>a.k===sel);
  document.body.classList.toggle("opened",overview&&!!sel&&phone);
  if(acc)document.body.style.setProperty("--fc",acc.c||"#7B68EE");
  $("foldersSec").hidden=!overview;$("folders").hidden=!overview;
- $("hint").hidden=!overview||!!sel;
+ $("hint").hidden=!overview||!!sel||searching;
  $("hint").textContent=state.accounts.length?"Select a folder to see its files.":"Connect a Google account to get started.";
  $("backF").hidden=!overview;
- const show=!overview||!!sel;
+ const show=!overview||!!sel||searching;
  $("filesSec").hidden=!show;
  if(!show){const b=$("browseBox");if(b)b.hidden=true;return}
  // A different account starts at its root.
  if(state.browseAcc!==sel){state.browseAcc=sel;state.dir=""}
- $("filesTitle").textContent=overview?`Files in ${nm(sel)}`:v;
- if(overview&&sel)renderBrowse(sel);else{const b=$("browseBox");if(b)b.hidden=true}
+ $("filesTitle").textContent=searching?"Search results (all drives)":(overview?`Files in ${nm(sel)}`:v);
+ if(overview&&sel&&!searching)renderBrowse(sel);else{const b=$("browseBox");if(b)b.hidden=true}
  const L=visibleList();
  renderBulk(L);
- const empty=state.viewErr&&!overview?state.viewErr:(EMPTY[v]||(overview?"Nothing in this folder.":"No files match."));
+ const empty=state.viewErr&&!overview?state.viewErr:(EMPTY[v]||(overview?(searching?"No files match your search.":"Nothing in this folder."):"No files match."));
  if(!L.length){$("files").className="files";$("files").innerHTML=`<div class="empty">${esc(empty)}</div>`;return}
  if(state.listP){$("files").className="files list";$("files").innerHTML=table(L);return}
  $("files").className="files";
