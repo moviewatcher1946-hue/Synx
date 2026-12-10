@@ -15,6 +15,19 @@ async function toIcon(file){
 const shown=new Map(); // last numbers per account: rolling numbers start from here
 const seen=new Map();  // last signature per account: changed folders get a highlight
 
+// Drive health badge: Healthy under 70% full, Filling up under 90%, Nearly full above that.
+const TONE={
+ ok:"background:rgba(24,176,122,.22);color:#5fe3ac;border:1px solid rgba(24,176,122,.45)",
+ warn:"background:rgba(253,186,92,.2);color:#FDBA5C;border:1px solid rgba(253,186,92,.45)",
+ bad:"background:rgba(240,112,138,.22);color:#F0708A;border:1px solid rgba(240,112,138,.5)"
+};
+function health(pct){
+ if(pct>=90)return {label:"Nearly full",tone:"bad"};
+ if(pct>=70)return {label:"Filling up",tone:"warn"};
+ return {label:"Healthy",tone:"ok"};
+}
+const badge=(h,pos)=>`<span style="${TONE[h.tone]};${pos};display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;z-index:5"><i style="width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor"></i>${h.label}</span>`;
+
 
 // The ring: folders sit at equal angles around a circle. The front folder faces you.
 let suppressClick=false;
@@ -102,6 +115,7 @@ export function renderFolders(){
   const lim=Math.round(a.limit||15),ed=state.renaming===a.k;
   const sig=`${a.u.toFixed(2)}|${a.cnt}|${a.icon?1:0}`;
   const changed=seen.has(a.k)&&seen.get(a.k)!==sig;seen.set(a.k,sig);
+  const pct=Math.min(100,a.u/lim*100),h=health(pct);
   const info=ed
    ?`<div class="fedit"><input class="rn" value="${esc(a.n)}" maxlength="20" aria-label="Account name"><div class="frow"><button class="btn" data-ic="${esc(a.k)}">Choose icon</button>${a.icon?`<button class="btn" data-noic="${esc(a.k)}">Remove icon</button>`:""}<button class="btn go" data-done="1">Done</button></div><input type="file" accept="image/*" hidden data-file="${esc(a.k)}"></div>`
    :"";
@@ -110,8 +124,9 @@ export function renderFolders(){
    +(a.icon?`<img class="ficon" src="${esc(a.icon)}" alt="">`:"")
    +(a.cnt>0?`<span class="paper" aria-hidden="true"></span>`:"")
    +`<button class="more" data-r="${esc(a.k)}" aria-label="Edit ${esc(a.n)}">•••</button>`
-   +`<div class="use num"><b data-k="${esc(a.k)}" data-n="${a.u}" data-f="1"></b> of ${lim} GB<div class="ubar"><i style="--pw:${Math.min(100,a.u/lim*100).toFixed(1)}%"></i></div></div>`
-   +`<div class="fb"><span class="fnm">${esc(a.n)}</span><span class="cnt num"><b data-k="${esc(a.k)}" data-n="${a.cnt}" data-f="0"></b> files</span></div>`
+   +badge(h,"position:absolute;top:8px;right:14px")
+   +`<div class="use num"><b data-k="${esc(a.k)}" data-n="${a.u}" data-f="1"></b> of ${lim} GB<div class="ubar"><i style="--pw:${pct.toFixed(1)}%"></i></div></div>`
+   +`<div class="fb"><span class="fnm">${esc(a.n)}</span><span class="cnt num"><b data-k="${esc(a.k)}" data-n="${a.cnt}" data-f="0"></b> ${a.cnt===1?"file":"files"}</span></div>`
    +info+`</div>`;
  }).join("")+"</div>";
  }else{
@@ -119,17 +134,18 @@ export function renderFolders(){
   const lim=Math.round(a.limit||15),ed=state.renaming===a.k;
   const sig=`${a.u.toFixed(2)}|${a.cnt}|${a.icon?1:0}`;
   const changed=seen.has(a.k)&&seen.get(a.k)!==sig;seen.set(a.k,sig);
-  const pct=Math.min(100,a.u/lim*100).toFixed(1);
+  const pct=Math.min(100,a.u/lim*100),h=health(pct);
   const info=ed
    ?`<div class="fedit"><input class="rn" value="${esc(a.n)}" maxlength="20" aria-label="Account name"><div class="frow"><button class="btn" data-ic="${esc(a.k)}">Choose icon</button>${a.icon?`<button class="btn" data-noic="${esc(a.k)}">Remove icon</button>`:""}<button class="btn go" data-done="1">Done</button></div><input type="file" accept="image/*" hidden data-file="${esc(a.k)}"></div>`
    :"";
   const sel=state.accF===a.k;
   const ico=a.icon?`<img class="dico img" src="${esc(a.icon)}" alt="">`:`<span class="dico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg></span>`;
-  return `<div class="folder dcard ${sel?"sel":""} ${changed?"changed":""}" style="--c:${a.c};--i:${i};--pw:${pct}%;${sel?"view-transition-name:sel-folder":""}" data-k="${esc(a.k)}">`
+  return `<div class="folder dcard ${sel?"sel":""} ${changed?"changed":""}" style="--c:${a.c};--i:${i};--pw:${pct.toFixed(1)}%;${sel?"view-transition-name:sel-folder":""}" data-k="${esc(a.k)}">`
    +`<div class="dhead">${ico}<button class="more" data-r="${esc(a.k)}" aria-label="Edit ${esc(a.n)}">•••</button></div>`
    +`<div class="dname">${esc(a.n)}</div>`
    +`<div class="dbar"><i></i></div>`
-   +`<div class="dmeta num"><span><b data-k="${esc(a.k)}" data-n="${a.u}" data-f="1"></b> of ${lim} GB</span><span><b data-k="${esc(a.k)}" data-n="${a.cnt}" data-f="0"></b> files</span></div>`
+   +`<div class="dmeta num"><span><b data-k="${esc(a.k)}" data-n="${a.u}" data-f="1"></b> of ${lim} GB</span><span><b data-k="${esc(a.k)}" data-n="${a.cnt}" data-f="0"></b> ${a.cnt===1?"file":"files"}</span></div>`
+   +`<div>${badge(h,"position:static")}</div>`
    +info+`</div>`;
  }).join("");
  el.innerHTML=sr;
