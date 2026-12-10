@@ -7,7 +7,8 @@ const allFiles=()=>[...state.files,...state.viewFiles];
 // The list shown on the current page.
 function visibleList(){
  const v=state.view;let L;
- if(v==="Overview")L=state.files.filter(f=>f.acc===state.accF||f.parts?.some(p=>p.acc===state.accF)).sort((a,b)=>b.gb-a.gb);
+ // Overview shows the files in the open folder of the selected account (the root when no folder is open).
+ if(v==="Overview")L=state.files.filter(f=>(f.acc===state.accF||f.parts?.some(p=>p.acc===state.accF))&&(f.path||"")===(state.dir||"")).sort((a,b)=>b.gb-a.gb);
  else if(v==="Recent")L=[...state.files].sort((a,b)=>(b.modified||"").localeCompare(a.modified||"")).slice(0,200);
  else if(v==="Favorites")L=state.files.filter(f=>f.starred);
  else L=state.viewFiles; // Shared, Trash
@@ -49,6 +50,28 @@ function renderBulk(L){
  bulk.innerHTML=`<button class="btn" data-bulk="all">Select all</button>${n?`<button class="btn" data-bulk="clear">Clear</button><span class="bn">${n} selected</span>`:""}<span class="grow"></span>${acts}`;
 }
 
+// Folder navigation for Overview: a breadcrumb trail to go back up, and the subfolders of the current folder.
+let styled=false;
+function renderBrowse(sel){
+ if(!styled){styled=true;const s=document.createElement("style");s.textContent=`
+  .browse{margin:0 0 14px;display:flex;flex-direction:column;gap:10px}
+  .crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13px;color:var(--muted)}
+  .crumb{background:none;border:0;color:var(--text);padding:4px 6px;border-radius:8px;font:inherit;cursor:pointer}
+  .crumb:hover{background:rgba(255,255,255,.06)}
+  .crumb:last-child{font-weight:600}
+  .sep{opacity:.5}
+  .subs{display:flex;flex-wrap:wrap;gap:8px}
+  .sub{border-radius:12px;padding:8px 12px;font:inherit;font-size:14px;color:var(--text);cursor:pointer;border:1px solid var(--line)}
+  .sub:hover{border-color:var(--c,var(--green))}`;document.head.appendChild(s)}
+ let box=$("browse");
+ if(!box){box=document.createElement("div");box.id="browse";box.className="browse";$("files").before(box)}
+ const dir=state.dir||"",parts=dir?dir.split("/"):[];
+ const crumbs=[`<button class="crumb" data-dir="">${esc(nm(sel))}</button>`,...parts.map((p,i)=>`<button class="crumb" data-dir="${esc(parts.slice(0,i+1).join("/"))}">${esc(p)}</button>`)];
+ const subs=(state.folders||[]).filter(f=>f.acc===sel&&(f.parent||"")===dir).sort((a,b)=>a.name.localeCompare(b.name));
+ box.innerHTML=`<div class="crumbs">${crumbs.join('<span class="sep">/</span>')}</div>`+(subs.length?`<div class="subs">${subs.map(f=>`<button class="sub glass" data-dir="${esc(f.path)}">${esc(f.name)}</button>`).join("")}</div>`:"");
+ box.hidden=false;
+}
+
 function card(f,i){
  const [l,c]=EXT[f.ext]||["F","#666"],on=state.selected.has(f.id),trash=state.view==="Trash";
  const id=esc(f.id);
@@ -62,6 +85,11 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  views("vP",false,v=>{state.listP=v;emit()});
  $("q").oninput=e=>{state.q=e.target.value.toLowerCase();emit()};
  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{state.src=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b));emit()});
+ // Breadcrumbs and subfolder buttons move into that folder.
+ $("filesSec").addEventListener("click",e=>{
+  const d=e.target.closest("[data-dir]");if(!d)return;
+  state.dir=d.dataset.dir||"";state.selected=new Set();emit();
+ });
  $("files").onclick=e=>{
   const cb=e.target.closest("input[data-sel]");
   if(cb){cb.checked?state.selected.add(cb.dataset.sel):state.selected.delete(cb.dataset.sel);emit();return}
@@ -93,11 +121,14 @@ export function renderFiles(){
  $("backF").hidden=!overview;
  const show=!overview||!!sel;
  $("filesSec").hidden=!show;
- if(!show)return;
+ if(!show){const b=$("browse");if(b)b.hidden=true;return}
+ // A different account starts at its root.
+ if(state.browseAcc!==sel){state.browseAcc=sel;state.dir=""}
  $("filesTitle").textContent=overview?`Files in ${nm(sel)}`:v;
+ if(overview&&sel)renderBrowse(sel);else{const b=$("browse");if(b)b.hidden=true}
  const L=visibleList();
  renderBulk(L);
  $("files").className="files"+(state.listP?" list":"");
- const empty=state.viewErr&&!overview?state.viewErr:(EMPTY[v]||"No files match.");
+ const empty=state.viewErr&&!overview?state.viewErr:(EMPTY[v]||(overview?"Nothing in this folder.":"No files match."));
  $("files").innerHTML=L.map(card).join("")||`<div class="empty">${esc(empty)}</div>`;
 }

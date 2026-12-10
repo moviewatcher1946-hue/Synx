@@ -8,11 +8,34 @@ const kind=(m,name)=>{m=m||"";if(m.startsWith("video/"))return "Video";if(m.star
 const COLORS={Photos:"#9B87F5",Video:"#FDBA5C",Docs:"#EF6461",Other:"#2EC4A0"};
 const split=n=>{const i=n.lastIndexOf(".");return i>0?[n.slice(0,i),n.slice(i+1).toLowerCase()]:[n,""]};
 
-// rows: [{a: account, fs: Drive files}] -> one object per file. Pooled parts are joined back into one file.
-export function toFiles(rows){
+// Folder paths: a folder's path is its parent's path plus its name. Each account has its own folder tree,
+// so paths are worked out per account. Parts of a split file sit in same-named folders on each account, so they agree.
+export function folderPaths(rows){
+ const byAcc=new Map(),folders=[];
+ for(const {a,ds} of rows){
+  const m=new Map(ds.map(d=>[d.id,d]));byAcc.set(a.k,m);
+  for(const d of ds){
+   const parent=d.parents?.[0]&&m.has(d.parents[0])?d.parents[0]:null;
+   d.parentId=parent;
+  }
+ }
+ const pathOf=(k,id,seen=new Set())=>{
+  const m=byAcc.get(k);const d=m?.get(id);if(!d||seen.has(id))return "";
+  seen.add(id);const up=d.parentId?pathOf(k,d.parentId,seen):"";
+  return (up?up+"/":"")+d.name;
+ };
+ for(const {a,ds} of rows)for(const d of ds){
+  const p=pathOf(a.k,d.id);
+  folders.push({acc:a.k,id:d.id,name:d.name,path:p,parent:p.includes("/")?p.slice(0,p.lastIndexOf("/")):""});
+ }
+ return {folders,pathOf:(k,id)=>pathOf(k,id)};
+}
+
+// rows: [{a: account, fs: Drive files, ds: Drive folders}] -> one object per file. Pooled parts are joined back into one file.
+export function toFiles(rows,pathOf=()=>""){
  const groups=new Map(),files=[];
  for(const {a,fs} of rows)for(const f of fs){
-  const p=f.appProperties||{},bytes=+f.size||0,meta={starred:!!f.starred,shared:!!f.shared,modified:f.modifiedTime||""};
+  const p=f.appProperties||{},bytes=+f.size||0,meta={starred:!!f.starred,shared:!!f.shared,modified:f.modifiedTime||"",path:pathOf(a.k,f.parents?.[0])};
   if(p.pool){const g=groups.get(p.pool)||{id:p.pool,orig:p.orig,mime:f.mimeType,parts:[]};g.parts.push({acc:a.k,id:f.id,i:+p.part,bytes,...meta});groups.set(p.pool,g)}
   else{const [name,ext]=split(f.name);files.push({id:f.id,name,ext,acc:a.k,bytes,gb:bytes/GB,size:fmt(bytes),src:"drive",type:kind(f.mimeType,f.name),...meta})}
  }
@@ -20,15 +43,17 @@ export function toFiles(rows){
   g.parts.sort((x,y)=>x.i-y.i);const bytes=g.parts.reduce((s,p)=>s+p.bytes,0),[name,ext]=split(g.orig||g.id);
   files.push({id:g.id,name,ext,acc:g.parts[0].acc,bytes,gb:bytes/GB,size:fmt(bytes),src:"pool",type:kind(g.mime,g.orig),
    starred:g.parts.some(p=>p.starred),shared:g.parts.some(p=>p.shared),modified:g.parts.map(p=>p.modified).sort().pop()||"",
+   path:g.parts[0].path,
    parts:g.parts.map(({acc,id,bytes})=>({acc,id,bytes}))});
  }
  return files;
 }
 
 export async function buildOverview(){
- const rows=(await Promise.all((await store.list()).map(async a=>{try{const [q,fs]=await Promise.all([G.quota(a),G.files(a)]);return {a,q,fs}}catch{return null}}))).filter(Boolean);
- const files=toFiles(rows);
+ const rows=(await Promise.all((await store.list()).map(async a=>{try{const [q,fs,ds]=await Promise.all([G.quota(a),G.files(a),G.folders(a)]);return {a,q,fs,ds}}catch{return null}}))).filter(Boolean);
+ const {folders,pathOf}=folderPaths(rows.map(r=>({a:r.a,ds:r.ds})));
+ const files=toFiles(rows,pathOf);
  const types=Object.entries(COLORS).map(([n,c])=>({n,c,u:files.filter(f=>f.type===n).reduce((s,f)=>s+f.gb,0)}));
  const accounts=rows.map(({a,q,fs})=>({k:a.k,n:a.n,c:a.c,icon:a.icon||null,u:q.used/GB,limit:q.limit/GB,cnt:fs.length}));
- return {accounts,files,types};
+ return {accounts,files,types,folders};
 }

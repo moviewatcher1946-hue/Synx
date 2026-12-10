@@ -22,7 +22,8 @@ async function call(a,url,o={}){
  if(!r.ok)throw new Error(`Drive ${r.status}`);return r;
 }
 export async function quota(a){const q=(await(await call(a,`${API}/about?fields=storageQuota`)).json()).storageQuota;return {limit:+q.limit||15*2**30,used:+q.usage}}
-const LISTED="id,name,size,mimeType,appProperties,ownedByMe,modifiedTime,starred,shared";
+// parents is needed to rebuild each file's folder path
+const LISTED="id,name,size,mimeType,appProperties,ownedByMe,modifiedTime,starred,shared,parents";
 export async function listQ(a,q,fields=LISTED){
  const out=[];let pt="";
  do{
@@ -32,6 +33,8 @@ export async function listQ(a,q,fields=LISTED){
  return out;
 }
 export const files=a=>listQ(a,"trashed=false and 'me' in owners and mimeType!='application/vnd.google-apps.folder'");
+// Every folder the account owns (not trashed), with its parent, so the dashboard can show the folder tree.
+export const folders=a=>listQ(a,"trashed=false and 'me' in owners and mimeType='application/vnd.google-apps.folder'","id,name,parents");
 // Moves a file to Trash (trashed=true) or brings it back (trashed=false). Trashed files stay recoverable until emptied.
 export const setTrashed=(a,id,trashed)=>call(a,`${API}/files/${encodeURIComponent(id)}?fields=id`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({trashed})});
 export const remove=(a,id)=>call(a,`${API}/files/${encodeURIComponent(id)}`,{method:"DELETE"});
