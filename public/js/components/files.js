@@ -3,6 +3,8 @@ import {$,esc,say} from "../utils.js";import {EXT} from "../config.js";import {s
 
 const EMPTY={Recent:"No files yet.",Favorites:"No starred files. Star a file in Drive and it shows up here.",Shared:"Nothing you own is shared right now.",Trash:"Trash is empty."};
 const allFiles=()=>[...state.files,...state.viewFiles];
+// Speed: draw at most this many files at once. Thousands of cards make the page slow.
+const LIMIT=300;
 
 // The list shown on the current page.
 function visibleList(){
@@ -17,6 +19,8 @@ function visibleList(){
  else L=state.viewFiles; // Shared, Trash
  return L.filter(f=>(state.src==="all"||f.src===state.src)&&(f.name+"."+f.ext).toLowerCase().includes(state.q));
 }
+// The files actually drawn on screen (the first LIMIT of the list).
+const shownList=()=>visibleList().slice(0,LIMIT);
 
 async function refresh(){await load();if(state.view==="Shared"||state.view==="Trash")await loadView(state.view);else emit()}
 const chunksOf=parts=>{const out=[];for(let i=0;i<parts.length;i+=50)out.push(parts.slice(i,i+50));return out};
@@ -96,7 +100,9 @@ function table(L){
 
 export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  views("vP",false,v=>{state.listP=v;emit()});
- $("q").oninput=e=>{state.q=e.target.value.toLowerCase();emit()};
+ // Speed: wait 150 ms after the last keystroke before searching, so typing stays smooth on big drives.
+ let searchTimer;
+ $("q").oninput=e=>{const v=e.target.value.toLowerCase();clearTimeout(searchTimer);searchTimer=setTimeout(()=>{state.q=v;emit()},150)};
  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{state.src=b.dataset.f;document.querySelectorAll("[data-f]").forEach(x=>x.classList.toggle("on",x===b));emit()});
  // Folder tiles and the back arrow move into that folder.
  $("filesSec").addEventListener("click",e=>{
@@ -113,8 +119,9 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  };
  $("bulk").onclick=e=>{
   const b=e.target.closest("button[data-bulk]");if(!b)return;
-  const k=b.dataset.bulk,L=visibleList(),chosen=allFiles().filter(f=>state.selected.has(f.id));
-  if(k==="all"){state.selected=new Set(L.map(f=>f.id));state.pendingBulk=null;return emit()}
+  const k=b.dataset.bulk,chosen=allFiles().filter(f=>state.selected.has(f.id));
+  // Select all only selects the files that are shown, never files hidden by the LIMIT.
+  if(k==="all"){state.selected=new Set(shownList().map(f=>f.id));state.pendingBulk=null;return emit()}
   if(k==="clear"){state.selected=new Set();state.pendingBulk=null;return emit()}
   if(k==="cancel"){state.pendingBulk=null;return emit()}
   if(k==="ask"){state.pendingBulk="delete";return emit()}
@@ -140,11 +147,12 @@ export function renderFiles(){
  if(state.browseAcc!==sel){state.browseAcc=sel;state.dir=""}
  $("filesTitle").textContent=searching?"Search results (all drives)":(overview?`Files in ${nm(sel)}`:v);
  if(overview&&sel&&!searching)renderBrowse(sel);else{const b=$("browseBox");if(b)b.hidden=true}
- const L=visibleList();
+ const all=visibleList(),L=all.slice(0,LIMIT);
  renderBulk(L);
  const empty=state.viewErr&&!overview?state.viewErr:(EMPTY[v]||(overview?(searching?"No files match your search.":"Nothing in this folder."):"No files match."));
  if(!L.length){$("files").className="files";$("files").innerHTML=`<div class="empty">${esc(empty)}</div>`;return}
- if(state.listP){$("files").className="files list";$("files").innerHTML=table(L);return}
+ const more=all.length>LIMIT?`<div class="empty" style="grid-column:1/-1">Showing the first ${LIMIT} of ${all.length.toLocaleString()} files. Type in the search box to narrow the list.</div>`:"";
+ if(state.listP){$("files").className="files list";$("files").innerHTML=table(L)+more;return}
  $("files").className="files";
- $("files").innerHTML=L.map(card).join("");
+ $("files").innerHTML=L.map(card).join("")+more;
 }
