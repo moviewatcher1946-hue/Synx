@@ -15,20 +15,28 @@ import {initMotion} from "./motion.js";
 const bot=initAssistant();
 initNav(bot.open);initFolders();initUploader();initPlayer();initPreview();initMotion();
 
-// Status banner: shown while the drives are being checked and loaded, then hidden.
-let banner=null;
+// Status banner: startup diagnostics. Shows each step (checking drives, counting drives, scanning files) with a live bar.
+let banner=null,booting=false;
+function ensureBanner(){
+ if(banner)return banner;
+ banner=document.createElement("div");
+ banner.id="statusBanner";
+ banner.setAttribute("role","status");
+ banner.style.cssText="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:8px;min-width:280px;padding:12px 16px 14px;border-radius:16px;font-size:14px;background:rgba(14,14,20,.94);border:1px solid rgba(123,104,238,.45);box-shadow:0 14px 40px rgba(0,0,0,.5),0 0 30px rgba(123,104,238,.18);color:#e8e8ee;max-width:calc(100% - 32px)";
+ banner.innerHTML='<div style="display:flex;align-items:center;gap:10px"><span class="sb-dot" style="width:9px;height:9px;border-radius:50%;background:#18B07A;box-shadow:0 0 10px #18B07A;flex:none"></span><span class="sb-text" style="font-weight:600"></span></div><div style="height:6px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden"><i class="sb-bar" style="display:block;height:100%;width:35%;border-radius:inherit;background:linear-gradient(90deg,#1FD08A,#7B68EE,#FDBA5C);animation:sbslide 1.2s ease-in-out infinite"></i></div>';
+ const st=document.createElement("style");
+ st.textContent="@keyframes sbslide{0%{transform:translateX(-100%)}100%{transform:translateX(320%)}}";
+ document.head.appendChild(st);
+ document.body.appendChild(banner);
+ return banner;
+}
 function showBanner(text,isErr){
- if(!banner){
-  banner=document.createElement("div");
-  banner.id="statusBanner";
-  banner.setAttribute("role","status");
-  banner.style.cssText="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;font-size:14px;background:rgba(20,20,26,.92);border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.4);color:#e8e8ee;max-width:calc(100% - 32px)";
-  banner.innerHTML='<span class="sb-dot" style="width:8px;height:8px;border-radius:50%;background:#18B07A;flex:none"></span><span class="sb-text"></span>';
-  document.body.appendChild(banner);
- }
- banner.querySelector(".sb-text").textContent=text;
- banner.querySelector(".sb-dot").style.background=isErr?"#F0708A":"#18B07A";
- banner.hidden=false;
+ const b=ensureBanner();
+ b.querySelector(".sb-text").textContent=text;
+ b.querySelector(".sb-dot").style.background=isErr?"#F0708A":"#18B07A";
+ b.querySelector(".sb-dot").style.boxShadow=`0 0 10px ${isErr?"#F0708A":"#18B07A"}`;
+ b.querySelector(".sb-bar").hidden=!!isErr;
+ b.hidden=false;
 }
 function hideBanner(){if(banner)banner.hidden=true}
 
@@ -63,7 +71,16 @@ initFiles({
  }
 });
 $("logout").onclick=async()=>{try{await api.logout()}catch{}location.href="/login.html"};
-onChange(()=>{renderStorage();renderFolders();renderFiles();$("demoBar").hidden=!state.demo;$("demoBar").innerHTML=state.locked?'Preview only. <a href="/login.html">Sign in</a> to connect and manage your Drive accounts.':"Demo mode: no backend found, so this shows sample data."});
+onChange(()=>{
+ renderStorage();renderFolders();renderFiles();
+ $("demoBar").hidden=!state.demo;$("demoBar").innerHTML=state.locked?'Preview only. <a href="/login.html">Sign in</a> to connect and manage your Drive accounts.':"Demo mode: no backend found, so this shows sample data.";
+ // Startup diagnostics: report progress while the banner is up.
+ if(booting&&!state.demo){
+  const n=state.accounts.length;
+  if(n&&!state.files.length)showBanner(`Found ${n} drive${n===1?"":"s"}. Scanning files…`);
+  else if(n)showBanner(`Checked ${n} drive${n===1?"":"s"} · ${state.files.length.toLocaleString()} files indexed`);
+ }
+});
 {const q=new URLSearchParams(location.search).get("connect");
  if(q==="ok")say("Google account connected.");else if(q)say(q,true);
  if(q)history.replaceState(null,"",location.pathname);}
@@ -92,13 +109,19 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 // Starting up: check the drives. load() falls back to sample data when the server can't be reached,
 // so the banner checks state.demo, not state.loaded.
-showBanner("Starting Synx… running diagnostics on your drives");
+booting=true;
+showBanner("Starting Synx… checking your drives");
 Promise.resolve(load())
  .then(()=>{
-  if(!state.demo)hideBanner();
+  booting=false;
+  if(!state.demo){
+   const n=state.accounts.length;
+   showBanner(`All set · ${n} drive${n===1?"":"s"} · ${state.files.length.toLocaleString()} files indexed`);
+   setTimeout(hideBanner,2500);
+  }
   else if(state.locked)showBanner("Sign in to see your drives.",true);
   else showBanner("Couldn't reach your drives. Refresh the page to try again.",true);
  })
- .catch(()=>showBanner("Couldn't reach your drives. Refresh the page to try again.",true));
+ .catch(()=>{booting=false;showBanner("Couldn't reach your drives. Refresh the page to try again.",true)});
 
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(e=>console.warn("Playback unavailable:",e));
