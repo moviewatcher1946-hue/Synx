@@ -1,8 +1,8 @@
 // Short-lived cache for the dashboard overview. Reloading within the TTL skips the Google calls.
 // Cleared on any change this server makes (delete, trash, upload plan). Changes made directly in Google Drive show up
-// within the TTL.
+// within the TTL (2 minutes).
 import {buildOverview} from "./overview.js";
-const TTL = 15000;
+const TTL = 120000;
 let value = null, at = 0, inflight = null;
 export async function getOverview() {
   if (value && Date.now() - at < TTL) return value;
