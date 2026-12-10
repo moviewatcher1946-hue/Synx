@@ -1,23 +1,15 @@
-/* Synx extra styles. Short on purpose: no stacked overrides. */
+/* Synx extra styles. Short on purpose: no stacked overrides, no forced palette. */
 
 /* Layout: the upload box sits above the drive cards so the Upload button is never covered. */
 #drop{position:relative;z-index:2}
 #folders,#foldersSec{position:relative;z-index:0}
 #folders{margin-top:8px}
 
-/* Neutral palette for drive cards: one gray style for every drive, no per-drive colors */
-.folder::before{background:#2a2a31!important}
-.folder.glass,.folder.dcard{border-color:rgba(255,255,255,.12)!important;box-shadow:0 10px 24px rgba(0,0,0,.35)!important}
-.folder.dcard{background:#1b1b21!important}
-.folder.glass:hover,.folder.dcard:hover{box-shadow:0 14px 30px rgba(0,0,0,.45)!important}
-.dbar i,.folder .ubar i{background:#c9ccd4!important;box-shadow:none!important}
-.dico{background:rgba(255,255,255,.08)!important;color:#c9ccd4!important}
-.folder .dname,.folder .fnm{color:#f2f2f5}
-
-/* Status badges: neutral gray, placed inside the card so they don't overlap the tab */
-.folder [style*="text-transform:uppercase"]{background:rgba(255,255,255,.08)!important;color:#c9ccd4!important;border:1px solid rgba(255,255,255,.14)!important;top:auto!important;right:auto!important}
+/* Status badges: keep the per-drive colors, but move the badge to the bottom of the card so it doesn't cover the tab */
 .folder.glass [style*="position:absolute"][style*="top:8px"]{top:auto!important;bottom:14px!important;right:14px!important}
-.folder [style*="text-transform:uppercase"] i{background:#c9ccd4!important;box-shadow:none!important}
+
+/* Storage bar: a little thicker so the segments are easy to read */
+.seg{height:14px!important}
 
 /* Folder area (Google Drive style): back arrow, "Folders" label, folder tiles */
 .browse{margin:0 0 20px;display:flex;flex-direction:column;gap:12px}
@@ -31,7 +23,7 @@
 .ftile{display:flex;align-items:center;gap:12px;min-height:56px;padding:12px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--line);color:var(--text);font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;min-width:0;transition:border-color .15s,transform .15s}
 .ftile:hover{border-color:rgba(255,255,255,.22);transform:translateY(-2px)}
 .ftile:active{transform:scale(.98)}
-.ftile svg{width:24px;height:24px;flex:none;fill:#9aa0aa;display:block}
+.ftile svg{width:24px;height:24px;flex:none;fill:#FDBA5C;display:block}
 .ftile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 
 /* Drive-style file list (list view) */
@@ -41,11 +33,11 @@
 .ftab td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:middle;color:var(--text)}
 .ftab tbody tr:last-child td{border-bottom:0}
 .ftab tbody tr:hover{background:rgba(255,255,255,.04)}
-.ftab tr.picked{background:rgba(255,255,255,.07)}
+.ftab tr.picked{background:rgba(24,176,122,.10)}
 .ftab td.num{white-space:nowrap;color:var(--muted)}
 .tc-name{display:flex;align-items:center;gap:10px;min-width:260px}
 .tc-pick{display:grid;place-items:center;width:24px;height:24px;cursor:pointer;flex:none}
-.tc-pick input{width:16px;height:16px;accent-color:#c9ccd4;margin:0;cursor:pointer}
+.tc-pick input{width:16px;height:16px;accent-color:var(--green);margin:0;cursor:pointer}
 .tc-name .ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:600;color:#fff;flex:none}
 .tc-fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-weight:500}
 .tc-fn em{font-style:normal;color:var(--muted);font-weight:400;margin-left:2px}
@@ -53,7 +45,7 @@
 .tc-acts .del{margin-left:4px}
 
 /* Accessibility: visible focus ring, and no motion when the device asks for reduced motion */
-:focus-visible{outline:2px solid #c9ccd4;outline-offset:2px}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){
  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
