@@ -52,22 +52,10 @@ function renderBulk(L){
 
 // Google Drive style folder area. Subfolders of the open folder appear as folder tiles under a "Folders" heading.
 // Inside a subfolder, a back arrow goes up one level, and the current folder name is shown as the heading.
+// Styles are in css/fix.css (the Content Security Policy blocks <style> tags added from JavaScript).
 // Uses its own box (#browseBox). It must not reuse #browse, which is the Upload button.
 const FOLDER_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>';
-let styled=false;
 function renderBrowse(sel){
- if(!styled){styled=true;const s=document.createElement("style");s.textContent=`
-  .browse{margin:0 0 20px;display:flex;flex-direction:column;gap:12px}
-  .dhead2{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
-  .dhead2 b{color:var(--text);font-weight:600;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-  .back{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:none;border:0;color:var(--text);cursor:pointer;font-size:18px;flex:none}
-  .back:hover{background:rgba(255,255,255,.07)}
-  .fgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
-  .ftile{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--glass);border:1px solid var(--line);color:var(--text);font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
-  .ftile:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.2)}
-  .ftile svg{width:24px;height:24px;flex:none;fill:var(--c,#9AA0A6)}
-  .ftile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-  .flabel{font-size:13px;color:var(--muted);font-weight:500;margin-top:4px}`;document.head.appendChild(s)}
  let box=$("browseBox");
  if(!box){box=document.createElement("div");box.id="browseBox";box.className="browse";$("files").before(box)}
  const dir=state.dir||"";
@@ -75,7 +63,7 @@ function renderBrowse(sel){
  const parent=dir.includes("/")?dir.slice(0,dir.lastIndexOf("/")):"";
  const head=`<div class="dhead2">${dir?`<button class="back" data-dir="${esc(parent)}" aria-label="Back" title="Back">←</button>`:""}<b>${esc(name)}</b></div>`;
  const subs=(state.folders||[]).filter(f=>f.acc===sel&&(f.parent||"")===dir).sort((a,b)=>a.name.localeCompare(b.name));
- const tiles=subs.length?`<div class="flabel">Folders</div><div class="fgrid">${subs.map(f=>`<button class="ftile" data-dir="${esc(f.path)}" title="${esc(f.name)}" style="--c:#9AA0A6">${FOLDER_SVG}<span>${esc(f.name)}</span></button>`).join("")}</div>`:"";
+ const tiles=subs.length?`<div class="flabel">Folders</div><div class="fgrid">${subs.map(f=>`<button class="ftile" data-dir="${esc(f.path)}" title="${esc(f.name)}">${FOLDER_SVG}<span>${esc(f.name)}</span></button>`).join("")}</div>`:"";
  box.innerHTML=head+tiles;
  box.hidden=false;
 }
