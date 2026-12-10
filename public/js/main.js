@@ -15,6 +15,26 @@ import {initMotion} from "./motion.js";
 const bot=initAssistant();
 initNav(bot.open);initFolders();initUploader();initPlayer();initPreview();initMotion();
 
+// Status banner: shown while the drives are being checked and loaded, then hidden.
+let banner=null;
+function showBanner(text,isErr){
+ if(!banner){
+  banner=document.createElement("div");
+  banner.id="statusBanner";
+  banner.setAttribute("role","status");
+  banner.style.cssText="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;font-size:14px;background:rgba(20,20,26,.92);border:1px solid rgba(255,255,255,.12);box-shadow:0 10px 30px rgba(0,0,0,.4);color:#e8e8ee;max-width:calc(100% - 32px)";
+  banner.innerHTML='<span class="sb-dot" style="width:8px;height:8px;border-radius:50%;background:#18B07A;flex:none;animation:sbpulse 1s ease-in-out infinite"></span><span class="sb-text"></span>';
+  const st=document.createElement("style");
+  st.textContent="@keyframes sbpulse{0%,100%{opacity:.3}50%{opacity:1}}";
+  document.head.appendChild(st);
+  document.body.appendChild(banner);
+ }
+ banner.querySelector(".sb-text").textContent=text;
+ banner.querySelector(".sb-dot").style.background=isErr?"#F0708A":"#18B07A";
+ banner.hidden=false;
+}
+function hideBanner(){if(banner)banner.hidden=true}
+
 // Delete on one file: move it to Trash, or delete it forever when it is already in Trash.
 // Same API calls as the bulk Delete in files.js. It does not open the assistant.
 async function deleteOne(f){
@@ -50,5 +70,14 @@ onChange(()=>{renderStorage();renderFolders();renderFiles();$("demoBar").hidden=
 {const q=new URLSearchParams(location.search).get("connect");
  if(q==="ok")say("Google account connected.");else if(q)say(q,true);
  if(q)history.replaceState(null,"",location.pathname);}
-load();
+
+// Starting up: check the drives, then hide the banner once they are loaded (or say it failed).
+showBanner("Starting Synx… running diagnostics on your drives");
+Promise.resolve(load())
+ .then(()=>{
+  if(state.loaded)hideBanner();
+  else showBanner("Couldn't load your drives. Refresh the page to try again.",true);
+ })
+ .catch(()=>showBanner("Couldn't load your drives. Refresh the page to try again.",true));
+
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(e=>console.warn("Playback unavailable:",e));
