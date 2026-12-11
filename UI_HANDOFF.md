@@ -7,6 +7,7 @@ Read this whole file before you touch Synx. It says how to push, how the UI is b
 - Repo: `moviewatcher1946-hue/Synx`, branch `main`. Render auto-deploys every push to `main` (service `Synx`, id `srv-dcbu2pkipgvc738a8gig`).
 - **Write with the `Git(admin)` connector** (`mcp__Git_admin__create_or_update_file`). The plain `github` connector can read but its writes returned `403 Resource not accessible by integration`.
 - Before every edit, fetch the file's current `sha` (`mcp__Git_admin__get_file_contents`). Pushing with an old sha fails. Edit from the file as it is now, because the owner has changed files outside the chat before (for example `index.html` now loads `fix.css`, and `overviewCache.js` was changed to 2 minutes).
+- Some turns the Git(admin) tools are not available. If so, say so plainly and do not pretend to push.
 - The owner wants changes pushed right after each one, and wants you to do the work, not describe it. Say plainly what you pushed and the commit.
 - You usually cannot see the live page. Never claim it looks right. Ask for a screenshot and fix what is shown.
 - Render env vars are already set. `GROQ_MODEL` is `qwen/qwen3.8-27b` (Groq's docs list `qwen/qwen3.6-27b` and `qwen/qwen3.8-27b`; there is no "Qwen 4"). If the assistant breaks, check the model name first.
@@ -35,7 +36,7 @@ The server sends `style-src 'self' https://fonts.googleapis.com` with no `'unsaf
 
 | Part | Markup and logic | Styles |
 | --- | --- | --- |
-| Sidebar, nav, buttons | `index.html` | `layout.css`, `components.css`, `fix.css` |
+| Sidebar, nav, buttons | `index.html` | `layout.css`, `components.css` |
 | Storage card | `components/storage.js`: one bar, green, red at 80%+, no categories | `fix.css` (`.seg`) |
 | Drive cards | `components/folders.js` (`.folder.glass` desktop, `.folder.dcard` phone) | `components.css`, `fix.css` |
 | Drive status badges | still generated in `folders.js`, hidden by CSS | `fix.css` hides `[style*="text-transform:uppercase"]` |
@@ -43,7 +44,7 @@ The server sends `style-src 'self' https://fonts.googleapis.com` with no `'unsaf
 | File grid cards | `components/files.js` (`card`) | `components.css`, `fix.css` |
 | File table (list view) | `components/files.js` (`table`, `row`) | `fix.css` (`.ftab*`, `.tc-*`) |
 | Search | `components/files.js` (`visibleList`, `renderFiles`) | n/a |
-| Upload zone and progress ring | `index.html`, `components/uploader.js` | `components.css`, `fix.css` |
+| Upload zone and progress ring | `index.html`, `components/uploader.js` | `components.css` |
 | Startup banner | `main.js` (`showBanner`), inline styles | inline |
 | Live refresh | `main.js` (`refreshLive`, every 30 s, skipped while renaming a drive) | n/a |
 | Delete on one file | `main.js` (`deleteOne`): Trash, or delete forever when already in Trash | n/a |
@@ -52,11 +53,11 @@ Important id clash that was fixed: `#browse` is the **Upload button**. The folde
 
 ## 5. The current look
 
-- **Cockpit panel theme** (latest, commit `32cd853`, in `fix.css`): metal side panel with corner screws, raised monospace keys that sink when pressed (`:active` removes the bottom border and moves 3px down), backlit green primary buttons, glowing "lit" active nav item and tab, stenciled headings with an indicator light, recessed search box and upload zone, gauge-style bars.
+- The **cockpit panel theme** (metal panel, screws, clicky raised keys) was tried in commit `32cd853` and **reverted** at the owner's request in commit `ebc8b23`. Do not bring it back unless asked. If asked, the owner wants it bold and tactile, so keep the keys sinking on `:active`.
 - Each drive keeps its own color from the server (`a.c`, set as `--c`). The drive tab is a gradient from a lighter tint of `--c` to `--c`.
-- Storage bar is green, and red at 80% or more.
+- Storage bar is green, and red at 80% or more, with a soft gradient and glow.
+- Drive usage bars use the same gradient and glow. File cards lift on hover.
 - Static effects only. The dashboard refreshes every 30 seconds and re-creates elements, so CSS animations on bars or cards would replay every refresh.
-- The owner has not seen the cockpit theme yet. It may need tuning against older rules in `components.css`.
 
 ## 6. Data flow
 
@@ -74,7 +75,7 @@ Important id clash that was fixed: `#browse` is the **Upload button**. The folde
 
 ## 8. Done so far (newest first)
 
-- Cockpit panel look (`fix.css`).
+- Reverted the cockpit panel theme.
 - Speed: debounced search and a 300 file draw limit; gradient and glow on usage bars.
 - Search across all drives from the search box (`files.js`).
 - Gradient drive tabs, one-bar storage card, status badges hidden.
@@ -92,7 +93,6 @@ Ask the owner which to do next. Do one per push.
 - Activity log of uploads, downloads and deletes.
 - Faster uploads and downloads. Measure on real drives first.
 - Drive cards with usage bars and page transitions.
-- Optional click sound for the cockpit keys (short mechanical click, with an off switch). Not built. Ask first.
 - Delete `browse.css`; clean the `!important` rules in `fix.css` (tab gradient, badge hide, storage height).
 - `render.yaml` declares a Postgres database but the app stores accounts in a JSON file (`DATA_FILE`), which Render's free disk wipes on redeploy. Decide which to use.
 - The Google OAuth scope is the full Drive scope. Google may not verify it for a pooling app. Personal use only.
