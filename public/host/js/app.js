@@ -1,149 +1,125 @@
-// Nimbus: demo hosting dashboard. Services are stored in this browser (localStorage); no real builds run.
-// The Storage page reads live data from the Synx backend (/api/overview) when you are signed in to Synx.
+// Synx Storage: a Render-style dark dashboard over the existing Synx backend and Drive helpers.
+import { api } from "../js/api.js";
+import { download, upload } from "../js/drive.js";
 const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const KEY = "nimbus.services.v1";
-const TYPES = [
-  { id: "web", n: "Web service", i: "◎", d: "Dynamic apps and APIs with a public URL." },
-  { id: "static", n: "Static site", i: "▤", d: "HTML, CSS and JS served from a CDN." },
-  { id: "worker", n: "Background worker", i: "⚙", d: "Long-running jobs that consume queues." },
-  { id: "cron", n: "Cron job", i: "◷", d: "Run a command on a schedule." },
-  { id: "pg", n: "Postgres", i: "⛁", d: "Managed relational database." },
-  { id: "kv", n: "Key Value", i: "⌘", d: "Fast in-memory cache and queue store." },
-];
-const tname = id => (TYPES.find(t => t.id === id) || {}).n || id;
-const seed = () => [
-  mk("storefront", "static", "acme/storefront", "main", "oregon", "live"),
-  mk("api", "web", "acme/api", "main", "oregon", "live"),
-  mk("orders-db", "pg", "", "", "frankfurt", "live"),
-];
-function mk(name, type, repo, branch, region, status) {
-  const id = "srv-" + Math.random().toString(36).slice(2, 9);
-  return { id, name, type, repo, branch, region, status, url: type === "web" || type === "static" ? `https://${name}.nimbus.app` : "",
-    build: "npm ci && npm run build", start: "npm start", env: [{ k: "NODE_ENV", v: "production" }],
-    deploys: [{ id: "dep-" + id.slice(4), commit: Math.random().toString(16).slice(2, 9), msg: "Initial deploy", status: "live", at: Date.now() - 36e5 * 5 }],
-    logs: [] };
-}
-let services = load();
-function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v) && v.length) return v; } catch {} return seed(); }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(services)); } catch {} }
-const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 6e4)); return m < 60 ? m + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; };
-const badge = s => `<span class="badge ${s}">${s === "building" ? "Deploying" : s[0].toUpperCase() + s.slice(1)}</span>`;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const NAV = [["#/", "Overview", "◧"], ["#/files", "Files", "▤"], ["#/accounts", "Drives", "☁"]];
+let data = null, err = null, type = "All", term = "";
 
-const NAV = [["#/", "Overview", "◧"], ["#/services", "Services", "▦"], ["#/new", "New", "＋"], ["#/storage", "Storage (Synx)", "☁"]];
-function side(route) {
-  $("#side").innerHTML = '<h6>Workspace</h6>' + NAV.map(([h, n, i]) =>
-    `<a class="nav ${route === h ? "on" : ""}" href="${h}"><i>${i}</i>${n}</a>`).join("") +
-    '<h6>Resources</h6><a class="nav" href="/"><i>↗</i>Synx dashboard</a>';
+async function refresh() {
+  try { data = await api.overview(); err = null; } catch (e) { err = e; data = null; }
+}
+const gb = n => (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + " GB";
+const when = s => s ? new Date(s).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—";
+const find = id => data.files.find(f => f.id === id);
+
+function side(h) {
+  const on = h.startsWith("#/files") ? "#/files" : h;
+  $("#side").innerHTML = "<h6>Storage</h6>" + NAV.map(([k, n, i]) => `<a class="nav ${on === k ? "on" : ""}" href="${k}"><i>${i}</i>${n}</a>`).join("") +
+    '<h6>Links</h6><a class="nav" href="/"><i>↗</i>Classic Synx</a>';
+}
+function gate() {
+  if (!err) return "";
+  const signin = err.status === 401;
+  return `<div class="note">${esc(err.message)} ${signin ? '<a href="/login.html" style="color:var(--accent2)">Sign in</a>' : ""}</div>`;
 }
 
-// ---------- views ----------
 function overview() {
-  const c = s => services.filter(x => x.status === s).length;
-  return `<h1>Overview</h1><p class="sub">Everything running in your workspace.</p>
-  <div class="stats">
-    <div class="card stat"><small>Services</small><div>${services.length}</div></div>
-    <div class="card stat"><small>Live</small><div style="color:var(--green)">${c("live")}</div></div>
-    <div class="card stat"><small>Deploying</small><div style="color:var(--amber)">${c("building")}</div></div>
-    <div class="card stat"><small>Failed</small><div style="color:var(--red)">${c("failed")}</div></div>
-  </div>${list()}`;
-}
-let filter = "all", term = "";
-function list() {
-  const rows = services.filter(s => (filter === "all" || s.status === filter) && s.name.includes(term));
-  const chips = ["all", "live", "building", "failed"].map(f => `<button class="chip ${filter === f ? "on" : ""}" data-f="${f}">${f === "all" ? "All" : f === "building" ? "Deploying" : f[0].toUpperCase() + f.slice(1)}</button>`).join("");
-  return `<div class="row" style="justify-content:space-between"><div class="chips">${chips}</div><a class="btn pri" href="#/new">New service</a></div>
-  <div class="card"><table><thead><tr><th>Name</th><th>Status</th><th class="hide-s">Type</th><th class="hide-s">Region</th><th>Updated</th></tr></thead><tbody>
-  ${rows.map(s => `<tr class="link" data-go="#/service/${s.id}"><td><span class="name">${esc(s.name)}</span><div class="dim mono">${esc(s.url || s.repo || "—")}</div></td><td>${badge(s.status)}</td><td class="hide-s dim">${tname(s.type)}</td><td class="hide-s dim">${esc(s.region)}</td><td class="dim">${ago(s.deploys[0].at)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">No services match.</td></tr>`}
-  </tbody></table></div>`;
-}
-function services_() { return `<h1>Services</h1><p class="sub">Apps, databases and jobs.</p>` + list(); }
-function newPick() {
-  return `<h1>New</h1><p class="sub">Choose what to create.</p><div class="grid3">${TYPES.map(t =>
-    `<div class="card type" data-go="#/new/${t.id}"><div class="ico">${t.i}</div><h3>${t.n}</h3><p>${t.d}</p></div>`).join("")}</div>`;
-}
-function newForm(type) {
-  const needsRepo = !["pg", "kv"].includes(type);
-  return `<div class="crumb"><a href="#/new">New</a> / ${tname(type)}</div><h1>${tname(type)}</h1><p class="sub">Configure and deploy.</p>
-  <form class="f" id="nf">
-    <label>Name<input name="name" required pattern="[a-z0-9-]{2,40}" placeholder="my-app"></label>
-    ${needsRepo ? `<label>Repository<input name="repo" required placeholder="owner/repo"></label><label>Branch<input name="branch" value="main"></label>` : ""}
-    <label>Region<select name="region"><option>oregon</option><option>ohio</option><option>frankfurt</option><option>singapore</option></select></label>
-    ${needsRepo ? `<label>Build command<input name="build" value="npm ci &amp;&amp; npm run build"></label>` : ""}
-    ${["web", "worker"].includes(type) ? `<label>Start command<input name="start" value="npm start"></label>` : ""}
-    <div><button class="btn pri" type="submit">Deploy</button></div>
-  </form>`;
-}
-function detail(id, tab = "events") {
-  const s = services.find(x => x.id === id);
-  if (!s) return `<div class="empty">Service not found. <a href="#/services">Back</a></div>`;
-  const tabs = ["events", "logs", "environment"].map(t => `<button class="tab ${tab === t ? "on" : ""}" data-tab="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("");
-  let body = "";
-  if (tab === "events") body = `<div class="card"><table><thead><tr><th>Deploy</th><th>Commit</th><th>Status</th><th>When</th></tr></thead><tbody>${s.deploys.map(d => `<tr><td>${esc(d.msg)}</td><td class="mono dim">${esc(d.commit)}</td><td>${badge(d.status)}</td><td class="dim">${ago(d.at)}</td></tr>`).join("")}</tbody></table></div>`;
-  if (tab === "logs") body = `<div class="log" id="log">${s.logs.map(l => esc(l)).join("\n") || '<span class="t">No logs yet.</span>'}</div>`;
-  if (tab === "environment") body = `<div class="card"><table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody>${s.env.map(e => `<tr><td class="mono">${esc(e.k)}</td><td class="mono dim">••••••••</td></tr>`).join("")}</tbody></table></div><p class="dim">Values are hidden. Demo mode keeps them in this browser only.</p>`;
-  return `<div class="crumb"><a href="#/services">Services</a> / ${esc(s.name)}</div>
-  <div class="row"><h1 style="margin:0">${esc(s.name)}</h1>${badge(s.status)}<div class="spacer"></div><button class="btn" id="redeploy">Redeploy</button></div>
-  <p class="sub mono" style="margin-top:6px">${esc(s.url || s.repo || tname(s.type))}</p>
-  <div class="tabs">${tabs}</div>${body}`;
-}
-async function storage() {
-  let data = null, err = "";
-  try { const r = await fetch("/api/overview", { credentials: "same-origin" }); if (r.ok) data = await r.json(); else err = r.status === 401 ? "Sign in to Synx to see your pooled storage." : "Synx returned " + r.status + "."; } catch { err = "Synx backend not reachable. Showing demo numbers."; }
-  const demo = !data;
-  if (demo) data = { accounts: [{ n: "Drive A", u: 6.2, limit: 15 }, { n: "Drive B", u: 11.4, limit: 15 }], types: [{ n: "Photos", c: "#9B87F5", u: 5 }, { n: "Video", c: "#FDBA5C", u: 9 }, { n: "Docs", c: "#EF6461", u: 1.6 }, { n: "Other", c: "#2EC4A0", u: 2 }], files: [], errors: [] };
   const used = data.accounts.reduce((s, a) => s + a.u, 0), cap = data.accounts.reduce((s, a) => s + a.limit, 0) || 1;
-  return `<h1>Storage</h1><p class="sub">Your pooled Google Drive space from Synx, usable for deploy artifacts and uploads.</p>
-  ${err ? `<div class="note">${esc(err)}</div>` : ""}
-  <div class="stats"><div class="card stat"><small>Accounts</small><div>${data.accounts.length}</div></div><div class="card stat"><small>Used</small><div>${used.toFixed(1)} GB</div></div><div class="card stat"><small>Capacity</small><div>${cap.toFixed(0)} GB</div></div><div class="card stat"><small>Files</small><div>${data.files.length}</div></div></div>
-  <div class="card" style="padding:16px;margin-bottom:16px"><div class="bar">${data.types.map(t => `<span title="${esc(t.n)}" style="width:${(t.u / cap * 100).toFixed(2)}%;background:${esc(t.c)}"></span>`).join("")}</div>
-  <div class="row dim" style="margin-top:10px;gap:16px;flex-wrap:wrap">${data.types.map(t => `<span><span style="color:${esc(t.c)}">●</span> ${esc(t.n)} ${t.u.toFixed(1)} GB</span>`).join("")}</div></div>
-  <div class="card"><table><thead><tr><th>Account</th><th>Used</th><th>Limit</th></tr></thead><tbody>${data.accounts.map(a => `<tr><td>${esc(a.n)}</td><td class="dim">${a.u.toFixed(2)} GB</td><td class="dim">${a.limit.toFixed(0)} GB</td></tr>`).join("")}</tbody></table></div>
-  ${demo ? "" : '<p class="dim" style="margin-top:14px">Live data from your Synx backend.</p>'}`;
+  return `<h1>Overview</h1><p class="sub">Your connected Google Drives, pooled into one place.</p>
+  <div class="stats">
+    <div class="card stat"><small>Drives</small><div>${data.accounts.length}</div></div>
+    <div class="card stat"><small>Used</small><div>${gb(used)}</div></div>
+    <div class="card stat"><small>Free</small><div style="color:var(--green)">${gb(Math.max(0, cap - used))}</div></div>
+    <div class="card stat"><small>Files</small><div>${data.files.length}</div></div>
+  </div>
+  <div class="card" style="padding:16px;margin-bottom:16px">
+    <div class="bar">${data.types.map(t => `<span title="${esc(t.n)}" style="width:${(t.u / cap * 100).toFixed(2)}%;background:${esc(t.c)}"></span>`).join("")}</div>
+    <div class="row dim" style="margin-top:10px;gap:16px;flex-wrap:wrap">${data.types.map(t => `<span><span style="color:${esc(t.c)}">●</span> ${esc(t.n)} ${gb(t.u)}</span>`).join("")}</div>
+  </div>
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><b>Recent files</b><a class="btn sm" href="#/files">View all</a></div>
+  ${fileTable(data.files.slice().sort((a, b) => (b.modified || "").localeCompare(a.modified || "")).slice(0, 8), false)}
+  ${data.errors?.length ? `<div class="note" style="margin-top:16px">${data.errors.length} drive(s) could not be read: ${esc(data.errors.map(e => e.acc).join(", "))}</div>` : ""}`;
+}
+function fileTable(files, acts = true) {
+  const name = id => (data.accounts.find(a => a.k === id) || {}).n || id;
+  if (!files.length) return '<div class="card empty">Nothing here yet.</div>';
+  return `<div class="card"><table><thead><tr><th>Name</th><th class="hide-s">Drive</th><th>Size</th><th class="hide-s">Modified</th>${acts ? "<th></th>" : ""}</tr></thead><tbody>
+  ${files.map(f => `<tr><td><span class="name">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</span><div class="dim" style="font-size:12px">${esc(f.type)}${f.src === "pool" ? " · split across " + f.parts.length + " drives" : ""}</div></td>
+  <td class="hide-s dim">${esc(name(f.acc))}</td><td class="dim">${esc(f.size)}</td><td class="hide-s dim">${when(f.modified)}</td>
+  ${acts ? `<td><div class="acts"><button class="btn sm" data-dl="${esc(f.id)}">Download</button><button class="btn sm danger" data-rm="${esc(f.id)}">Delete</button></div></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+}
+function files(h) {
+  const cur = decodeURIComponent(h.replace(/^#\/files\/?/, ""));
+  const subs = [...new Set(data.folders.filter(f => (f.parent || "") === cur).map(f => f.path))];
+  const list = data.files.filter(f => (f.path || "") === cur && (type === "All" || f.type === type) && (`${f.name}.${f.ext}`).toLowerCase().includes(term));
+  const crumbs = ['<a href="#/files">All files</a>'];
+  cur.split("/").filter(Boolean).forEach((p, i, a) => crumbs.push(`<a href="#/files/${encodeURIComponent(a.slice(0, i + 1).join("/"))}">${esc(p)}</a>`));
+  const chips = ["All", "Photos", "Video", "Docs", "Other"].map(t => `<button class="chip ${type === t ? "on" : ""}" data-t="${t}">${t}</button>`).join("");
+  return `<div class="crumb">${crumbs.join(" / ")}</div><h1>Files</h1><p class="sub">Drop files anywhere on this page to upload${cur ? " into " + esc(cur) : ""}.</p>
+  <div class="drop">Drag and drop files here, or use Upload at the top.</div>
+  <div class="chips">${chips}</div>
+  ${subs.length ? `<div class="card" style="margin-bottom:16px"><table><tbody>${subs.map(p => `<tr class="link" data-go="#/files/${encodeURIComponent(p)}"><td><span class="fold">▸ <span class="name">${esc(p.split("/").pop())}</span></span></td><td class="dim" style="text-align:right">${data.files.filter(f => (f.path || "") === p).length} files</td></tr>`).join("")}</tbody></table></div>` : ""}
+  ${fileTable(list)}`;
+}
+function accounts() {
+  return `<h1>Drives</h1><p class="sub">Each connected Google account and how full it is.</p><div class="card"><table><thead><tr><th>Name</th><th style="width:38%">Usage</th><th>Used</th><th>Files</th><th></th></tr></thead><tbody>
+  ${data.accounts.map(a => `<tr><td><span class="name">${esc(a.n)}</span></td><td><div class="prog" style="margin:0"><i style="width:${Math.min(100, a.u / (a.limit || 1) * 100).toFixed(1)}%"></i></div></td><td class="dim">${gb(a.u)} / ${gb(a.limit)}</td><td class="dim">${a.cnt}</td><td><div class="acts"><button class="btn sm" data-ren="${esc(a.k)}">Rename</button></div></td></tr>`).join("") || '<tr><td colspan="5" class="empty">No drives connected.</td></tr>'}
+  </tbody></table></div><p class="dim" style="margin-top:14px">To connect another Google account, use <a href="/" style="color:var(--accent2)">classic Synx</a>.</p>`;
 }
 
-// ---------- deploy simulation ----------
-function deploy(s, msg) {
-  const d = { id: "dep-" + Math.random().toString(36).slice(2, 8), commit: Math.random().toString(16).slice(2, 9), msg, status: "building", at: Date.now() };
-  s.deploys.unshift(d); s.status = "building"; s.logs = [];
-  const steps = [`==> Cloning ${s.repo || "template"} (${s.branch || "main"})`, `==> Using Node.js 22`, `==> Running build: ${s.build}`, `==> Uploading build output`, `==> Starting service`, `==> Your service is live`];
-  steps.forEach((l, i) => setTimeout(() => {
-    s.logs.push(l);
-    if (i === steps.length - 1) { d.status = "live"; s.status = "live"; }
-    save();
-    const lg = $("#log"); if (lg && location.hash.includes(s.id)) { lg.textContent = s.logs.join("\n"); lg.scrollTop = 1e9; }
-    if (i === steps.length - 1 && /#\/(service|$|services)/.test(location.hash)) render();
-  }, 700 * (i + 1)));
-  save();
-}
-
-// ---------- router ----------
 async function render() {
   const h = location.hash || "#/", v = $("#view");
-  side(h.startsWith("#/service/") ? "#/services" : h.startsWith("#/new") ? "#/new" : h);
-  let m;
-  if (h === "#/") v.innerHTML = overview();
-  else if (h === "#/services") v.innerHTML = services_();
-  else if (h === "#/new") v.innerHTML = newPick();
-  else if ((m = h.match(/^#\/new\/(\w+)$/))) v.innerHTML = newForm(m[1]);
-  else if ((m = h.match(/^#\/service\/([\w-]+)(?:\/(\w+))?$/))) v.innerHTML = detail(m[1], m[2] || "events");
-  else if (h === "#/storage") { v.innerHTML = '<div class="empty">Loading…</div>'; v.innerHTML = await storage(); }
-  else v.innerHTML = '<div class="empty">Page not found.</div>';
-  const nf = $("#nf");
-  if (nf) nf.onsubmit = e => {
-    e.preventDefault(); const f = Object.fromEntries(new FormData(nf)), type = h.split("/")[2];
-    if (services.some(s => s.name === f.name)) { alert("A service with that name already exists."); return; }
-    const s = mk(f.name, type, f.repo || "", f.branch || "", f.region, "building"); s.deploys = [];
-    if (f.build) s.build = f.build; if (f.start) s.start = f.start;
-    services.unshift(s); deploy(s, "Initial deploy"); location.hash = `#/service/${s.id}/logs`;
-  };
-  const rd = $("#redeploy"); if (rd) rd.onclick = () => { const s = services.find(x => x.id === h.split("/")[2]); deploy(s, "Manual redeploy"); location.hash = `#/service/${s.id}/logs`; render(); };
+  side(h);
+  if (!data && !err) await refresh();
+  if (!data) { v.innerHTML = gate() || '<div class="empty">Loading…</div>'; return; }
+  v.innerHTML = gate() + (h === "#/" ? overview() : h.startsWith("#/files") ? files(h) : h === "#/accounts" ? accounts() : '<div class="empty">Page not found.</div>');
 }
-document.addEventListener("click", e => {
-  const g = e.target.closest("[data-go]"); if (g) location.hash = g.dataset.go;
-  const f = e.target.closest("[data-f]"); if (f) { filter = f.dataset.f; render(); }
-  const t = e.target.closest("[data-tab]"); if (t) location.hash = location.hash.split("/").slice(0, 3).join("/") + "/" + t.dataset.tab;
+
+// ---------- uploads ----------
+const tray = $("#tray");
+function startUploads(list) {
+  if (!data) return alert("Sign in first.");
+  const cur = location.hash.startsWith("#/files/") ? decodeURIComponent(location.hash.slice(8)) : "";
+  tray.hidden = false;
+  (async () => {
+    for (const f of list) {
+      const el = document.createElement("div");
+      el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><span class="name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span><span class="dim s">0%</span></div><div class="prog"><i></i></div>`;
+      tray.appendChild(el);
+      const bar = el.querySelector("i"), s = el.querySelector(".s");
+      try { await upload(f, p => { bar.style.width = (p * 100).toFixed(1) + "%"; s.textContent = Math.round(p * 100) + "%"; }, cur); bar.style.width = "100%"; s.textContent = "Done"; }
+      catch (e) { s.textContent = "Failed"; s.style.color = "var(--red)"; el.title = e.message; el.insertAdjacentHTML("beforeend", `<div class="dim" style="font-size:12px;margin-top:4px">${esc(e.message)}</div>`); }
+    }
+    await refresh(); render();
+    setTimeout(() => { tray.hidden = true; tray.innerHTML = ""; }, 6000);
+  })();
+}
+$("#upbtn").onclick = () => $("#pick").click();
+$("#pick").onchange = e => { if (e.target.files.length) startUploads([...e.target.files]); e.target.value = ""; };
+addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("dropping"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dropping"); });
+addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("dropping"); if (e.dataTransfer.files.length) startUploads([...e.dataTransfer.files]); });
+
+// ---------- actions ----------
+document.addEventListener("click", async e => {
+  const t = e.target.closest("button,[data-go]"); if (!t) return;
+  if (t.dataset.go) location.hash = t.dataset.go;
+  if (t.dataset.t) { type = t.dataset.t; render(); }
+  if (t.dataset.dl) {
+    const f = find(t.dataset.dl); const old = t.textContent;
+    try { t.disabled = true; await download(f, p => t.textContent = Math.round(p * 100) + "%"); } catch (x) { if (x.name !== "AbortError") alert(x.message); } finally { t.disabled = false; t.textContent = old; }
+  }
+  if (t.dataset.rm) {
+    const f = find(t.dataset.rm); if (!confirm(`Delete ${f.name}.${f.ext}? This removes it from Google Drive.`)) return;
+    try { await api.remove(f.parts || [{ acc: f.acc, id: f.id }]); await refresh(); render(); } catch (x) { alert(x.message); }
+  }
+  if (t.dataset.ren) {
+    const a = data.accounts.find(x => x.k === t.dataset.ren), n = prompt("New name", a.n);
+    if (n && n.trim()) { try { await api.rename(a.k, n.trim()); await refresh(); render(); } catch (x) { alert(x.message); } }
+  }
 });
-$("#q").addEventListener("input", e => { term = e.target.value.toLowerCase(); if (!location.hash.startsWith("#/service")) { if (location.hash !== "#/services") location.hash = "#/services"; else render(); } });
-window.addEventListener("hashchange", render);
+$("#q").addEventListener("input", e => { term = e.target.value.toLowerCase(); if (!location.hash.startsWith("#/files")) location.hash = "#/files"; else render(); });
+$("#logout").onclick = async () => { try { await api.logout(); } catch {} location.href = "/login.html"; };
+addEventListener("hashchange", render);
 render();
