@@ -16,7 +16,7 @@ const find = id => data.files.find(f => f.id === id);
 function side(h) {
   const on = h.startsWith("#/files") ? "#/files" : h;
   $("#side").innerHTML = "<h6>Storage</h6>" + NAV.map(([k, n, i]) => `<a class="nav ${on === k ? "on" : ""}" href="${k}"><i>${i}</i>${n}</a>`).join("") +
-    '<h6>Links</h6><a class="nav" href="/"><i>↗</i>Classic Synx</a>';
+    '<h6>Links</h6><a class="nav" href="/classic"><i>↗</i>Classic Synx</a>';
 }
 function gate() {
   if (!err) return "";
@@ -65,7 +65,7 @@ function files(h) {
 function accounts() {
   return `<h1>Drives</h1><p class="sub">Each connected Google account and how full it is.</p><div class="card"><table><thead><tr><th>Name</th><th style="width:38%">Usage</th><th>Used</th><th>Files</th><th></th></tr></thead><tbody>
   ${data.accounts.map(a => `<tr><td><span class="name">${esc(a.n)}</span></td><td><div class="prog" style="margin:0"><i style="width:${Math.min(100, a.u / (a.limit || 1) * 100).toFixed(1)}%"></i></div></td><td class="dim">${gb(a.u)} / ${gb(a.limit)}</td><td class="dim">${a.cnt}</td><td><div class="acts"><button class="btn sm" data-ren="${esc(a.k)}">Rename</button></div></td></tr>`).join("") || '<tr><td colspan="5" class="empty">No drives connected.</td></tr>'}
-  </tbody></table></div><p class="dim" style="margin-top:14px">To connect another Google account, use <a href="/" style="color:var(--accent2)">classic Synx</a>.</p>`;
+  </tbody></table></div><p class="dim" style="margin-top:14px">To connect another Google account, use <a href="/classic" style="color:var(--accent2)">classic Synx</a>.</p>`;
 }
 
 async function render() {

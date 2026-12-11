@@ -16,8 +16,12 @@ app.use(express.json({limit:"20kb"}));
 // Renew the sign-in cookie on every visit, so a regular user never has to sign in again.
 app.use((req,res,next)=>{if(authed(req))login(res);next()});
 app.use("/api",auth,accounts,files,upload,assistant,views);
-// "/" is public: signed-out visitors see the landing page; signed-in users get the dashboard.
-app.get(["/","/index.html"],(req,res)=>authed(req)?res.sendFile(path.join(pub,"index.html")):res.type("html").send(PAGE["home.html"])); // dashboard loads straight away; data needs sign-in
+// "/" is public: signed-out visitors see the landing page; signed-in users get the Render-style dashboard at /host/.
+// The previous dashboard is still available at /classic.
+app.get(["/","/index.html"],(req,res)=>authed(req)?res.redirect("/host/"):res.type("html").send(PAGE["home.html"]));
+app.get("/host",(req,res)=>res.redirect("/host/"));
+app.get("/host/",(req,res)=>res.sendFile(path.join(pub,"host/index.html")));
+app.get("/classic",(req,res)=>authed(req)?res.sendFile(path.join(pub,"index.html")):res.redirect("/"));
 app.get(["/privacy.html","/terms.html"],(req,res)=>res.type("html").send(PAGE[req.path.slice(1)]));
 app.get(["/sw.js","/sw-core.js"],(req,res)=>{res.set("Cache-Control","no-cache");res.sendFile(path.join(pub,req.path.slice(1)))});
 // Code and styles must be re-checked on every visit, so a new deploy shows up on reload instead of a cached old copy.
