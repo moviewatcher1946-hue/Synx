@@ -2,7 +2,7 @@ databases:
   - name: synx-db
     databaseName: synx
     user: synx
-    plan: basic-256mb   # paid; free Postgres on Render expires after 30 days
+    plan: free  # paid; free Postgres on Render expires after 30 days
 
 services:
   - type: web
