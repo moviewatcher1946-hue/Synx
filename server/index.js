@@ -19,8 +19,8 @@ app.use("/api",auth,accounts,files,upload,assistant,views);
 // "/" is public: signed-out visitors see the landing page; signed-in users get the Render-style dashboard at /host/.
 // The previous dashboard is still available at /classic.
 app.get(["/","/index.html"],(req,res)=>authed(req)?res.redirect("/host/"):res.type("html").send(PAGE["home.html"]));
-app.get("/host",(req,res)=>res.redirect("/host/"));
-app.get("/host/",(req,res)=>res.sendFile(path.join(pub,"host/index.html")));
+// Express treats /host and /host/ as the same route, so one handler checks the slash itself (a plain redirect here loops forever).
+app.get("/host",(req,res)=>req.path.endsWith("/")?res.sendFile(path.join(pub,"host/index.html")):res.redirect("/host/"));
 app.get("/classic",(req,res)=>authed(req)?res.sendFile(path.join(pub,"index.html")):res.redirect("/"));
 app.get(["/privacy.html","/terms.html"],(req,res)=>res.type("html").send(PAGE[req.path.slice(1)]));
 app.get(["/sw.js","/sw-core.js"],(req,res)=>{res.set("Cache-Control","no-cache");res.sendFile(path.join(pub,req.path.slice(1)))});
