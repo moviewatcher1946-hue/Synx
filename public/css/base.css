@@ -1,16 +1,16 @@
-:root{--rs:1;--main:#0B0B0E;--card:#17171B;--card2:#23232A;--line:rgba(255,255,255,.09);--text:#F4F4F7;--muted:#8B8B97;--green:#18B07A;--danger:#F0708A;
---glass:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025));--hi:inset 0 1px 0 rgba(255,255,255,.08);--ring:0 0 0 3px rgba(0,0,0,.55);
---sans:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+:root{--rs:1;--main:#07090C;--card:#0F131A;--card2:#161C25;--line:rgba(255,255,255,.08);--text:#E8EDF3;--muted:#7D8796;--green:#46E3B7;--danger:#FF7A7A;
+--glass:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.01));--hi:inset 0 1px 0 rgba(255,255,255,.04);--ring:0 0 0 3px rgba(70,227,183,.25);
+--sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:radial-gradient(800px 520px at 88% -8%,rgba(24,176,122,.15),transparent 60%),radial-gradient(700px 520px at -8% 108%,rgba(92,120,253,.13),transparent 60%),var(--main);background-attachment:fixed;color:var(--text);font:15px/1.5 var(--sans);overflow:hidden}
+body{background:radial-gradient(800px 480px at 90% -10%,rgba(70,227,183,.08),transparent 60%),var(--main);background-attachment:fixed;color:var(--text);font:14px/1.55 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .num{font-family:var(--sans);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
-svg.i{width:20px;height:20px;fill:currentColor;flex:none}
-.glass{background:var(--glass);border:1px solid var(--line);box-shadow:var(--hi),0 12px 32px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%)}
+svg.i{width:18px;height:18px;fill:currentColor;flex:none}
+.glass{background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:var(--hi);-webkit-backdrop-filter:none;backdrop-filter:none}
 @keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
@@ -19,8 +19,6 @@ svg.i{width:20px;height:20px;fill:currentColor;flex:none}
 *{scrollbar-width:none;-ms-overflow-style:none}
 *::-webkit-scrollbar{display:none;width:0;height:0}
 
-
-
-h1,h2,h3{font-weight:700;letter-spacing:-.02em}
+h1,h2,h3{font-weight:600;letter-spacing:-.01em}
 
 [hidden]{display:none !important}
