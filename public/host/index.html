@@ -3,19 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Synx Storage</title>
+<title>Synx Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="css/host.css">
 <link rel="stylesheet" href="css/extra.css">
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
   <header class="top">
-    <a class="brand" href="#/"><span class="mark"></span>Synx</a>
-    <div class="ws"><b>My Drives</b></div>
+    <a class="cell logo" href="#/" aria-label="Synx"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h10a4 4 0 0 1 0 8H4M4 8V4M4 16v4"/></svg></a>
+    <button class="cell ws" id="ws" type="button"><span class="av">S</span><span class="wn">My Drives</span><span class="chev">⌃⌄</span></button>
+    <button class="cell burger" id="menu" type="button" aria-label="Menu">☰</button>
+    <div class="crumb" id="crumb"></div>
+    <label class="palin"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search your drives for a file, folder or drive…" autocomplete="off"></label>
     <div class="spacer"></div>
-    <input class="search" placeholder="Search files…" id="q">
-    <button class="btn pri sm" id="upbtn">Upload</button>
-    <button class="btn sm" id="logout">Sign out</button>
+    <button class="cell srch" id="sbtn" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="st">Search</span><kbd>⌃ K</kbd></button>
+    <div class="menuwrap">
+      <button class="cell" id="new" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="hide-s">New</span></button>
+      <div class="pop" id="pop" hidden><button id="m-up" type="button">Upload files</button><button id="m-folder" type="button">New folder</button><hr><button id="m-connect" type="button">Connect a drive</button></div>
+    </div>
+    <button class="cell hide-s" id="logout" type="button" title="Sign out">Sign out</button>
+    <div class="cell avc"><span class="av g">S</span></div>
   </header>
   <nav class="side" id="side"></nav>
   <main><div class="wrap" id="view"></div></main>

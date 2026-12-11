@@ -1,79 +1,137 @@
-// Synx Storage: a Render-style dark dashboard over the existing Synx backend and Drive helpers.
-import { api } from "../js/api.js";
-import { download, upload } from "../js/drive.js";
+// Synx dashboard laid out like Render's dashboard. Uses the existing Synx backend and Drive helpers.
+import { api } from "../../js/api.js";
+import { download, upload, createFolder } from "../../js/drive.js";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const NAV = [["#/", "Overview", "◧"], ["#/files", "Files", "▤"], ["#/accounts", "Drives", "☁"]];
-let data = null, err = null, type = "All", term = "";
+const ic = (d, n = 18) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = {
+  drive: ic('<path d="M3 15l4-9h10l4 9z"/><path d="M3 15v4h18v-4"/>'),
+  file: ic('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'),
+  folder: ic('<path d="M3 6h6l2 2h10v11H3z"/>'),
+  grid: ic('<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/>'),
+  up: ic('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>'),
+  ext: ic('<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>'),
+  gear: ic('<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'),
+  check: ic('<path d="M5 12l5 5 9-10"/>', 14), warn: ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>', 14),
+  back: ic('<path d="M19 12H5M11 6l-6 6 6 6"/>', 14), info: ic('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/>', 16),
+  copy: ic('<rect x="9" y="9" width="11" height="11"/><path d="M5 15V4h11"/>', 16), plus: ic('<path d="M12 5v14M5 12h14"/>', 16),
+  collapse: ic('<rect x="4" y="4" width="16" height="16"/><path d="M9 4v16"/>', 16), out: ic('<path d="M10 4H4v16h6M16 8l4 4-4 4M20 12H9"/>', 16),
+  search: ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 38),
+};
+let data = null, err = null, type = "All", term = "", dtab = "all", pal = false, collapsed = false, promoOff = false;
 
-async function refresh() {
-  try { data = await api.overview(); err = null; } catch (e) { err = e; data = null; }
-}
+async function refresh() { try { data = await api.overview(); err = null; } catch (e) { err = e; data = null; } }
 const gb = n => (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + " GB";
-const when = s => s ? new Date(s).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }) : "—";
+const ago = s => { if (!s) return "—"; const m = Math.max(1, Math.round((Date.now() - new Date(s)) / 6e4)); return m < 60 ? m + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; };
 const find = id => data.files.find(f => f.id === id);
+const acct = k => data.accounts.find(a => a.k === k);
+const accName = k => (acct(k) || {}).n || k;
+const pct = a => a.u / (a.limit || 1);
+const full = a => pct(a) >= 0.9;
+const hashParts = () => (location.hash || "#/").slice(2).split("/");
 
+function sideRoot(h) {
+  const on = h.startsWith("#/files") ? "files" : "home";
+  return `<a class="nav ${on === "home" ? "on" : ""}" href="#/">${I.grid}<span>Overview</span></a><a class="nav ${on === "files" ? "on" : ""}" href="#/files">${I.file}<span>Files</span></a>
+  <h6>Manage</h6><button class="nav" id="s-up" type="button">${I.up}<span>Upload files</span></button><button class="nav" id="s-fold" type="button">${I.folder}<span>New folder</span></button>
+  <h6>Links</h6><a class="nav" href="/classic">${I.ext}<span>Classic Synx</span></a>`;
+}
+function sideDrive(a) {
+  return `<a class="back" href="#/">${I.back}Dashboard</a><div class="sname">${I.drive}<span class="t">${esc(a.n)}</span></div>
+  <a class="nav on" href="#/drive/${encodeURIComponent(a.k)}">${I.file}<span>Files</span></a><button class="nav" data-ren="${esc(a.k)}" type="button">${I.gear}<span>Rename</span></button>
+  <h6>Manage</h6><button class="nav" id="s-up" type="button">${I.up}<span>Upload files</span></button>`;
+}
 function side(h) {
-  const on = h.startsWith("#/files") ? "#/files" : h;
-  $("#side").innerHTML = "<h6>Storage</h6>" + NAV.map(([k, n, i]) => `<a class="nav ${on === k ? "on" : ""}" href="${k}"><i>${i}</i>${n}</a>`).join("") +
-    '<h6>Links</h6><a class="nav" href="/"><i>↗</i>Classic Synx</a>';
+  const p = hashParts();
+  const a = p[0] === "drive" && data ? acct(decodeURIComponent(p[1] || "")) : null;
+  $("#side").innerHTML = (a ? sideDrive(a) : sideRoot(h)) + '<div class="sp"></div>' +
+    (promoOff ? "" : `<div class="promo"><div class="pt"><span>1 / 1</span><button id="promo-x" type="button" aria-label="Dismiss">×</button></div><b>Video and previews</b><p>Playing video, file previews and the assistant live in classic Synx for now.</p><a href="/classic">Open classic Synx →</a></div>`) +
+    `<div class="foot"><a class="nav" href="/classic">${I.ext}<span>Classic Synx</span></a><button class="nav" id="s-out" type="button">${I.out}<span>Sign out</span></button><button class="nav" id="s-col" type="button">${I.collapse}<span>Collapse</span></button></div>`;
+  const cr = $("#crumb");
+  cr.innerHTML = a ? `${I.drive}<span class="sep">›</span><a href="#/drive/${encodeURIComponent(a.k)}">${esc(a.n)}</a><span class="sep">›</span><span>Files</span>` :
+    p[0] === "files" ? `${I.file}<span>Files</span>` : `${I.drive}<span>Drives</span>`;
+  $("#side").classList.remove("open");
 }
-function gate() {
-  if (!err) return "";
-  const signin = err.status === 401;
-  return `<div class="note">${esc(err.message)} ${signin ? '<a href="/login.html" style="color:var(--accent2)">Sign in</a>' : ""}</div>`;
-}
+const gate = () => err ? `<div class="note plain">${I.info}<span>${esc(err.message)}</span>${err.status === 401 ? '<a href="/login.html">Sign in</a>' : ""}</div>` : "";
 
+function usage() { const used = data.accounts.reduce((s, a) => s + a.u, 0), cap = data.accounts.reduce((s, a) => s + a.limit, 0) || 1; return { used, cap }; }
+function drivesTable() {
+  const list = data.accounts.filter(a => (dtab === "all" || (dtab === "full") === full(a)) && a.n.toLowerCase().includes(term));
+  return `<table><thead><tr><th>Drive name<span class="cnt">${list.length}</span></th><th>Status</th><th>Storage</th><th>Files</th><th></th></tr></thead><tbody>
+  ${list.map(a => `<tr class="go" data-go="#/drive/${encodeURIComponent(a.k)}"><td><div class="nm">${I.drive}<span class="t">${esc(a.n)}</span></div></td>
+  <td>${full(a) ? `<span class="badge bad">${I.warn} Nearly full</span>` : `<span class="badge">${I.check} Healthy</span>`}</td>
+  <td>${gb(a.u)} of ${gb(a.limit)}<div class="prog ${full(a) ? "bad" : ""}"><i style="width:${Math.min(100, pct(a) * 100).toFixed(1)}%"></i></div></td><td>${a.cnt.toLocaleString()}</td>
+  <td><div class="rowmenu"><button class="dots" data-menu="${esc(a.k)}" type="button" aria-label="More">···</button><div class="pop" data-pop="${esc(a.k)}" hidden><button data-go="#/drive/${encodeURIComponent(a.k)}" type="button">View files</button><button data-ren="${esc(a.k)}" type="button">Rename</button></div></div></td></tr>`).join("") || '<tr><td colspan="5" class="empty">No drives match.</td></tr>'}</tbody></table>`;
+}
 function overview() {
-  const used = data.accounts.reduce((s, a) => s + a.u, 0), cap = data.accounts.reduce((s, a) => s + a.limit, 0) || 1;
-  return `<h1>Overview</h1><p class="sub">Your connected Google Drives, pooled into one place.</p>
-  <div class="stats">
-    <div class="card stat"><small>Drives</small><div>${data.accounts.length}</div></div>
-    <div class="card stat"><small>Used</small><div>${gb(used)}</div></div>
-    <div class="card stat"><small>Free</small><div style="color:var(--green)">${gb(Math.max(0, cap - used))}</div></div>
-    <div class="card stat"><small>Files</small><div>${data.files.length}</div></div>
-  </div>
-  <div class="card" style="padding:16px;margin-bottom:16px">
-    <div class="bar">${data.types.map(t => `<span title="${esc(t.n)}" style="width:${(t.u / cap * 100).toFixed(2)}%;background:${esc(t.c)}"></span>`).join("")}</div>
-    <div class="row dim" style="margin-top:10px;gap:16px;flex-wrap:wrap">${data.types.map(t => `<span><span style="color:${esc(t.c)}">●</span> ${esc(t.n)} ${gb(t.u)}</span>`).join("")}</div>
-  </div>
-  <div class="row" style="justify-content:space-between;margin-bottom:10px"><b>Recent files</b><a class="btn sm" href="#/files">View all</a></div>
-  ${fileTable(data.files.slice().sort((a, b) => (b.modified || "").localeCompare(a.modified || "")).slice(0, 8), false)}
-  ${data.errors?.length ? `<div class="note" style="margin-top:16px">${data.errors.length} drive(s) could not be read: ${esc(data.errors.map(e => e.acc).join(", "))}</div>` : ""}`;
+  const { used, cap } = usage(), n = data.accounts.length, nf = data.accounts.filter(full).length;
+  const seg = [["all", `All (${n})`], ["ok", `Healthy (${n - nf})`], ["full", `Nearly full (${nf})`]].map(([k, l]) => `<button class="${dtab === k ? "on" : ""}" data-d="${k}" type="button">${l}</button>`).join("");
+  return `<div class="head"><h1>Overview</h1><a class="link" href="/classic">${I.plus} Connect a drive</a></div>
+  <h2>Storage</h2>
+  <div class="banner"><div class="l"><h3>${I.drive} Your drives, pooled</h3><p>${gb(Math.max(0, cap - used))} free across ${n} drive${n === 1 ? "" : "s"}. Big files are split across drives automatically.</p><div style="display:flex;gap:18px;align-items:center"><button class="btn" id="b-up" type="button">${I.up} Upload files</button><a class="link" href="#/files">Browse files</a></div></div>
+  <div class="r"><div class="panel"><small>Used</small><div class="big">${gb(used)} <span class="sub2">of ${gb(cap)}</span></div>
+  <div class="bar">${data.types.map(t => `<span title="${esc(t.n)}" style="width:${(t.u / cap * 100).toFixed(2)}%;background:${esc(t.c)}"></span>`).join("")}</div>
+  <div class="legend">${data.types.map(t => `<span><span style="color:${esc(t.c)}">●</span> ${esc(t.n)} ${gb(t.u)}</span>`).join("")}</div></div></div></div>
+  <h2>All Drives</h2><div class="seg">${seg}</div>
+  <label class="find">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 16)}<input id="dq" placeholder="Search drives" value="${esc(term)}"></label>
+  ${drivesTable()}
+  ${data.errors?.length ? `<div class="note plain" style="margin-top:20px">${I.warn}<span>${data.errors.length} drive(s) could not be read: ${esc(data.errors.map(e => e.acc).join(", "))}</span></div>` : ""}`;
 }
-function fileTable(files, acts = true) {
-  const name = id => (data.accounts.find(a => a.k === id) || {}).n || id;
-  if (!files.length) return '<div class="card empty">Nothing here yet.</div>';
-  return `<div class="card"><table><thead><tr><th>Name</th><th class="hide-s">Drive</th><th>Size</th><th class="hide-s">Modified</th>${acts ? "<th></th>" : ""}</tr></thead><tbody>
-  ${files.map(f => `<tr><td><span class="name">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</span><div class="dim" style="font-size:12px">${esc(f.type)}${f.src === "pool" ? " · split across " + f.parts.length + " drives" : ""}</div></td>
-  <td class="hide-s dim">${esc(name(f.acc))}</td><td class="dim">${esc(f.size)}</td><td class="hide-s dim">${when(f.modified)}</td>
-  ${acts ? `<td><div class="acts"><button class="btn sm" data-dl="${esc(f.id)}">Download</button><button class="btn sm danger" data-rm="${esc(f.id)}">Delete</button></div></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+function fileRow(f, withAcc) {
+  return `<tr><td><div class="nm">${I.file}<div><span class="ln"><span class="t">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</span></span><span class="ls">${f.src === "pool" ? "Pooled across " + f.parts.length + " drives" : esc(f.type)} · Updated ${ago(f.modified)}${withAcc ? " · " + esc(accName(f.acc)) : ""}</span></div></div></td>
+  <td class="hide-s">${esc(f.type)}</td><td>${esc(f.size)}</td>
+  <td><div class="acts"><button class="btn o sm" data-dl="${esc(f.id)}" type="button">Download</button><button class="btn o sm dng" data-rm="${esc(f.id)}" type="button">Delete</button></div></td></tr>`;
 }
+const filesHead = n => `<thead><tr><th>File<span class="cnt">${n}</span></th><th class="hide-s">Type</th><th>Size</th><th></th></tr></thead>`;
 function files(h) {
   const cur = decodeURIComponent(h.replace(/^#\/files\/?/, ""));
   const subs = [...new Set(data.folders.filter(f => (f.parent || "") === cur).map(f => f.path))];
   const list = data.files.filter(f => (f.path || "") === cur && (type === "All" || f.type === type) && (`${f.name}.${f.ext}`).toLowerCase().includes(term));
   const crumbs = ['<a href="#/files">All files</a>'];
   cur.split("/").filter(Boolean).forEach((p, i, a) => crumbs.push(`<a href="#/files/${encodeURIComponent(a.slice(0, i + 1).join("/"))}">${esc(p)}</a>`));
-  const chips = ["All", "Photos", "Video", "Docs", "Other"].map(t => `<button class="chip ${type === t ? "on" : ""}" data-t="${t}">${t}</button>`).join("");
-  return `<div class="crumb">${crumbs.join(" / ")}</div><h1>Files</h1><p class="sub">Drop files anywhere on this page to upload${cur ? " into " + esc(cur) : ""}.</p>
-  <div class="drop">Drag and drop files here, or use Upload at the top.</div>
-  <div class="chips">${chips}</div>
-  ${subs.length ? `<div class="card" style="margin-bottom:16px"><table><tbody>${subs.map(p => `<tr class="link" data-go="#/files/${encodeURIComponent(p)}"><td><span class="fold">▸ <span class="name">${esc(p.split("/").pop())}</span></span></td><td class="dim" style="text-align:right">${data.files.filter(f => (f.path || "") === p).length} files</td></tr>`).join("")}</tbody></table></div>` : ""}
-  ${fileTable(list)}`;
+  const seg = ["All", "Photos", "Video", "Docs", "Other"].map(t => `<button class="${type === t ? "on" : ""}" data-t="${t}" type="button">${t}${t === "All" ? " (" + data.files.length + ")" : ""}</button>`).join("");
+  return `<div class="crumbs">${crumbs.join(" / ")}</div><div class="head"><h1>Files</h1><button class="btn" id="b-up" type="button">${I.up} Upload files</button></div>
+  <div class="drop">Drag and drop files anywhere on this page to upload${cur ? " into " + esc(cur) : ""}.</div>
+  <h2>${cur ? esc(cur.split("/").pop()) : "All Files"}</h2><div class="seg">${seg}</div>
+  <label class="find">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 16)}<input id="fq" placeholder="Search files" value="${esc(term)}"></label>
+  <table class="tall">${filesHead(list.length + subs.length)}<tbody>
+  ${subs.map(p => `<tr class="go" data-go="#/files/${encodeURIComponent(p)}"><td><div class="nm">${I.folder}<span class="t">${esc(p.split("/").pop())}</span></div></td><td colspan="3" class="sub2">${data.files.filter(f => (f.path || "") === p).length} files</td></tr>`).join("")}
+  ${list.map(f => fileRow(f, true)).join("") || (subs.length ? "" : '<tr><td colspan="4" class="empty">Nothing here yet.</td></tr>')}</tbody></table>`;
 }
-function accounts() {
-  return `<h1>Drives</h1><p class="sub">Each connected Google account and how full it is.</p><div class="card"><table><thead><tr><th>Name</th><th style="width:38%">Usage</th><th>Used</th><th>Files</th><th></th></tr></thead><tbody>
-  ${data.accounts.map(a => `<tr><td><span class="name">${esc(a.n)}</span></td><td><div class="prog" style="margin:0"><i style="width:${Math.min(100, a.u / (a.limit || 1) * 100).toFixed(1)}%"></i></div></td><td class="dim">${gb(a.u)} / ${gb(a.limit)}</td><td class="dim">${a.cnt}</td><td><div class="acts"><button class="btn sm" data-ren="${esc(a.k)}">Rename</button></div></td></tr>`).join("") || '<tr><td colspan="5" class="empty">No drives connected.</td></tr>'}
-  </tbody></table></div><p class="dim" style="margin-top:14px">To connect another Google account, use <a href="/" style="color:var(--accent2)">classic Synx</a>.</p>`;
+function drivePage(k) {
+  const a = acct(k); if (!a) return `<div class="empty">Drive not found. <a class="link" href="#/">Back to dashboard</a></div>`;
+  const list = data.files.filter(f => (f.acc === k || f.parts?.some(p => p.acc === k)) && (`${f.name}.${f.ext}`).toLowerCase().includes(term));
+  return `<div class="head tight"><div><div class="label">${I.drive.replace('width="18" height="18"', 'width="16" height="16"')} Google Drive</div>
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1>${esc(a.n)}</h1><span class="chipt">${gb(a.limit)}</span><span class="chipt p">${(pct(a) * 100).toFixed(0)}% used</span>${full(a) ? `<span class="badge bad">${I.warn} Nearly full</span>` : `<span class="badge">${I.check} Healthy</span>`}</div>
+  <div class="meta"><span>Drive ID: <span style="font-family:var(--mono)">${esc(a.k)}</span></span><button class="copy" data-copy="${esc(a.k)}" type="button" aria-label="Copy ID">${I.copy}</button><span>${gb(a.u)} of ${gb(a.limit)}</span><span>${a.cnt.toLocaleString()} files</span></div></div>
+  <div style="display:flex;gap:10px"><button class="btn o" data-ren="${esc(a.k)}" type="button">Rename</button><button class="btn" id="b-up" type="button">Upload files</button></div></div>
+  <hr class="hline">
+  ${full(a) ? `<div class="note">${I.info}<span>This drive is nearly full. New uploads go to drives that still have space.</span><a href="#/">View all drives</a></div>` : ""}
+  <label class="find">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 16)}<input id="dq2" placeholder="Search files in this drive" value="${esc(term)}"></label>
+  <table class="tall">${filesHead(list.length)}<tbody>${list.map(f => fileRow(f, false)).join("") || '<tr><td colspan="4" class="empty">No files in this drive.</td></tr>'}</tbody></table>`;
 }
-
+function paletteView() {
+  if (!term) return `<div class="art"><div class="grid"><div class="mag">${I.search}</div></div></div>`;
+  const ds = data.accounts.filter(a => a.n.toLowerCase().includes(term)).slice(0, 6);
+  const fs = data.files.filter(f => (`${f.name}.${f.ext}`).toLowerCase().includes(term)).slice(0, 12);
+  if (!ds.length && !fs.length) return `<div class="empty" style="border:0">No results for “${esc(term)}”.</div>`;
+  return `<div class="res">${ds.length ? "<h6>Drives</h6>" + ds.map(a => `<a href="#/drive/${encodeURIComponent(a.k)}" data-close>${I.drive}${esc(a.n)}</a>`).join("") : ""}
+  ${fs.length ? "<h6>Files</h6>" + fs.map(f => `<a href="#/files/${encodeURIComponent(f.path || "")}" data-close>${I.file}${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}<span class="sub2" style="margin-left:auto">${esc(f.size)}</span></a>`).join("") : ""}</div>`;
+}
+function setPal(on) {
+  pal = on; document.body.classList.toggle("pal", on); $("#sbtn").classList.toggle("act", on);
+  $("#sbtn").querySelector(".st").textContent = on ? "Close search" : "Search"; $("#sbtn").querySelector("kbd").textContent = on ? "ESC" : "⌃ K";
+  if (on) { term = ""; $("#q").value = ""; setTimeout(() => $("#q").focus(), 0); } else { term = ""; $("#q").value = ""; }
+  render();
+}
 async function render() {
-  const h = location.hash || "#/", v = $("#view");
-  side(h);
+  const h = location.hash || "#/", v = $("#view"), p = hashParts();
   if (!data && !err) await refresh();
+  side(h);
   if (!data) { v.innerHTML = gate() || '<div class="empty">Loading…</div>'; return; }
-  v.innerHTML = gate() + (h === "#/" ? overview() : h.startsWith("#/files") ? files(h) : h === "#/accounts" ? accounts() : '<div class="empty">Page not found.</div>');
+  if (pal) { v.innerHTML = paletteView(); return; }
+  v.innerHTML = gate() + (p[0] === "" ? overview() : p[0] === "files" ? files(h) : p[0] === "drive" ? drivePage(decodeURIComponent(p[1] || "")) : p[0] === "accounts" ? overview() : '<div class="empty">Page not found.</div>');
+  const f = $("#fq") || $("#dq") || $("#dq2"); if (f && term) { f.focus(); f.setSelectionRange(term.length, term.length); }
 }
 
 // ---------- uploads ----------
@@ -85,29 +143,52 @@ function startUploads(list) {
   (async () => {
     for (const f of list) {
       const el = document.createElement("div");
-      el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><span class="name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span><span class="dim s">0%</span></div><div class="prog"><i></i></div>`;
+      el.innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(f.name)}</span><span class="sub2 s">0%</span></div><div class="prog" style="width:100%;margin-top:6px"><i></i></div>`;
       tray.appendChild(el);
       const bar = el.querySelector("i"), s = el.querySelector(".s");
       try { await upload(f, p => { bar.style.width = (p * 100).toFixed(1) + "%"; s.textContent = Math.round(p * 100) + "%"; }, cur); bar.style.width = "100%"; s.textContent = "Done"; }
-      catch (e) { s.textContent = "Failed"; s.style.color = "var(--red)"; el.title = e.message; el.insertAdjacentHTML("beforeend", `<div class="dim" style="font-size:12px;margin-top:4px">${esc(e.message)}</div>`); }
+      catch (e) { s.textContent = "Failed"; s.style.color = "var(--bad)"; el.insertAdjacentHTML("beforeend", `<div class="sub2" style="margin-top:4px">${esc(e.message)}</div>`); }
     }
     await refresh(); render();
     setTimeout(() => { tray.hidden = true; tray.innerHTML = ""; }, 6000);
   })();
 }
-$("#upbtn").onclick = () => $("#pick").click();
+async function newFolder() {
+  if (!data) return alert("Sign in first.");
+  const cur = location.hash.startsWith("#/files/") ? decodeURIComponent(location.hash.slice(8)) : "";
+  const n = prompt("Folder name", ""); if (!n || !n.trim()) return;
+  try { await createFolder((cur ? cur + "/" : "") + n.trim().replace(/^\/+|\/+$/g, "")); await refresh(); render(); } catch (e) { alert(e.message); }
+}
 $("#pick").onchange = e => { if (e.target.files.length) startUploads([...e.target.files]); e.target.value = ""; };
 addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("dropping"); });
 addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dropping"); });
 addEventListener("drop", e => { e.preventDefault(); document.body.classList.remove("dropping"); if (e.dataTransfer.files.length) startUploads([...e.dataTransfer.files]); });
 
 // ---------- actions ----------
+const closeMenus = () => { $("#pop").hidden = true; document.querySelectorAll("[data-pop]").forEach(p => p.hidden = true); };
 document.addEventListener("click", async e => {
+  const keep = e.target.closest(".menuwrap,.rowmenu");
+  if (!keep) closeMenus();
+  const c = e.target.closest("[data-close]"); if (c) { setTimeout(() => setPal(false), 0); return; }
   const t = e.target.closest("button,[data-go]"); if (!t) return;
-  if (t.dataset.go) location.hash = t.dataset.go;
+  const id = t.id;
+  if (id === "new") $("#pop").hidden = !$("#pop").hidden;
+  if (id === "m-up" || id === "s-up" || id === "b-up") { closeMenus(); $("#pick").click(); }
+  if (id === "m-folder" || id === "s-fold") { closeMenus(); newFolder(); }
+  if (id === "m-connect") location.href = "/classic";
+  if (id === "menu") $("#side").classList.toggle("open");
+  if (id === "sbtn") setPal(!pal);
+  if (id === "s-col") { collapsed = !collapsed; $("#app").classList.toggle("collapsed", collapsed); }
+  if (id === "s-out") { try { await api.logout(); } catch {} location.href = "/login.html"; }
+  if (id === "logout") { try { await api.logout(); } catch {} location.href = "/login.html"; }
+  if (id === "promo-x") { promoOff = true; render(); }
+  if (t.dataset.menu) { const pp = document.querySelector(`[data-pop="${CSS.escape(t.dataset.menu)}"]`); const was = pp.hidden; closeMenus(); pp.hidden = !was; e.stopPropagation(); return; }
+  if (t.dataset.go && !(e.target.closest("button") && e.target.closest("button") !== t)) { closeMenus(); location.hash = t.dataset.go; }
+  if (t.dataset.d) { dtab = t.dataset.d; render(); }
   if (t.dataset.t) { type = t.dataset.t; render(); }
+  if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); t.style.color = "var(--ok)"; setTimeout(() => t.style.color = "", 1200); } catch {} }
   if (t.dataset.dl) {
-    const f = find(t.dataset.dl); const old = t.textContent;
+    const f = find(t.dataset.dl), old = t.textContent;
     try { t.disabled = true; await download(f, p => t.textContent = Math.round(p * 100) + "%"); } catch (x) { if (x.name !== "AbortError") alert(x.message); } finally { t.disabled = false; t.textContent = old; }
   }
   if (t.dataset.rm) {
@@ -115,11 +196,18 @@ document.addEventListener("click", async e => {
     try { await api.remove(f.parts || [{ acc: f.acc, id: f.id }]); await refresh(); render(); } catch (x) { alert(x.message); }
   }
   if (t.dataset.ren) {
-    const a = data.accounts.find(x => x.k === t.dataset.ren), n = prompt("New name", a.n);
+    closeMenus(); const a = acct(t.dataset.ren), n = prompt("New name", a.n);
     if (n && n.trim()) { try { await api.rename(a.k, n.trim()); await refresh(); render(); } catch (x) { alert(x.message); } }
   }
 });
-$("#q").addEventListener("input", e => { term = e.target.value.toLowerCase(); if (!location.hash.startsWith("#/files")) location.hash = "#/files"; else render(); });
-$("#logout").onclick = async () => { try { await api.logout(); } catch {} location.href = "/login.html"; };
-addEventListener("hashchange", render);
+document.addEventListener("input", e => {
+  const i = e.target.id;
+  if (i === "q") { term = e.target.value.toLowerCase(); render(); }
+  else if (i === "fq" || i === "dq" || i === "dq2") { term = e.target.value.toLowerCase(); render(); }
+});
+addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPal(!pal); }
+  else if (e.key === "Escape") { if (pal) setPal(false); closeMenus(); }
+});
+addEventListener("hashchange", () => { term = ""; render(); });
 render();
