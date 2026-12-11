@@ -1,26 +1,18 @@
-:root{--rs:1;--main:#0B0B0E;--card:#17171B;--card2:#23232A;--line:rgba(255,255,255,.09);--text:#F4F4F7;--muted:#8B8B97;--green:#18B07A;--danger:#F0708A;
---glass:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025));--hi:inset 0 1px 0 rgba(255,255,255,.08);--ring:0 0 0 3px rgba(0,0,0,.55);
---sans:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
-color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+/* Shared base for the public pages (home, login, privacy, terms). Render.com dark. */
+:root{
+  --main:#0D0D0D;--card:#141414;--card2:#272727;--line:#4D4D4D;--hair:#272727;
+  --text:#F0F0F0;--sub:#C7C7C7;--muted:#B3B3B3;--white:#fff;--btn:#E3E3E3;
+  --accent:#D1B8FF;--green:#009E7A;--ok:#3BE3B0;--danger:#F79FFE;
+  --sans:"Inter","Neue Montreal",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Neue Montreal Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
 *,*::before,*::after{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{background:radial-gradient(800px 520px at 88% -8%,rgba(24,176,122,.15),transparent 60%),radial-gradient(700px 520px at -8% 108%,rgba(92,120,253,.13),transparent 60%),var(--main);background-attachment:fixed;color:var(--text);font:15px/1.5 var(--sans);overflow:hidden}
-button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:2px solid var(--green);outline-offset:2px}
-.num{font-family:var(--sans);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
-svg.i{width:20px;height:20px;fill:currentColor;flex:none}
-.glass{background:var(--glass);border:1px solid var(--line);box-shadow:var(--hi),0 12px 32px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(20px) saturate(140%);backdrop-filter:blur(20px) saturate(140%)}
-@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-/* hide scrollbars everywhere; content still scrolls */
-*{scrollbar-width:none;-ms-overflow-style:none}
-*::-webkit-scrollbar{display:none;width:0;height:0}
-
-
-
-h1,h2,h3{font-weight:700;letter-spacing:-.02em}
-
-[hidden]{display:none !important}
+html{background:var(--main);scroll-behavior:smooth}
+html,body{margin:0}
+body{background:var(--main);color:var(--text);font:16px/24px var(--sans);-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
