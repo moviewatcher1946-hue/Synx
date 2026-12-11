@@ -1,0 +1,89 @@
+/* Render-style dashboard overrides. Loaded last so it wins over the Drive look. */
+:root{
+  --main:#0A0C10;
+  --card:#11151B;
+  --card2:#161B23;
+  --line:#22272F;
+  --text:#E6EAF0;
+  --muted:#8A93A3;
+  --green:#46E3B7;
+  --glass:#11151B;
+  --hi:none;
+  --ring:none;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+body{background:var(--main);font:14px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+.glass{background:var(--card);border:1px solid var(--line);box-shadow:none;border-radius:8px;-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* Sidebar: flat panel, sectioned nav, quiet hover */
+.side{background:#0D1015;border-radius:0;border:0;border-right:1px solid var(--line);padding:16px 12px}
+.brand{font-size:16px;font-weight:600;padding:4px 8px 16px}
+nav{gap:2px}
+nav button{border-radius:6px;padding:8px 10px;font-size:14px;color:var(--muted)}
+nav button:hover{background:#161B23;color:var(--text)}
+nav button.on{background:#161B23;border-color:transparent;box-shadow:none;color:var(--text)}
+nav button.on::after{background:var(--green);height:16px;width:2px}
+.store{background:var(--card);border-radius:8px;padding:12px;margin-bottom:14px}
+.seg{height:6px;border-radius:3px;background:#1C222B}
+.seg i{border-radius:3px}
+
+/* Buttons: solid, flat, Render-style */
+.btn{border-radius:6px;padding:8px 14px;font-size:13px;font-weight:500;min-height:36px;border:1px solid var(--line);background:#161B23;box-shadow:none;transition:background .15s,border-color .15s}
+.btn:hover{filter:none;transform:none;background:#1C222B;box-shadow:none}
+.btn.go{background:var(--green);border-color:var(--green);color:#06120E}
+.btn.go:hover{background:#5CEBC4;border-color:#5CEBC4}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--text);background:#161B23}
+.actions .btn{justify-content:flex-start}
+
+/* Page header */
+.top h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
+.top p{color:var(--muted);font-size:14px;margin:4px 0 20px}
+h2{font-size:14px;font-weight:600;color:var(--text);letter-spacing:0}
+.sec{margin:28px 0 12px}
+
+/* Upload area: quiet dashed panel */
+.drop{background:var(--card);border:1px dashed #2A313B;border-radius:8px;min-height:160px;box-shadow:none}
+.drop.over{border-color:var(--green);background:rgba(70,227,183,.04);transform:none}
+.drop .btn{width:auto;min-width:140px}
+
+/* Search and tabs */
+.tabs{background:#0D1015;border:1px solid var(--line);box-shadow:none;border-radius:6px}
+.tab{border-radius:4px;font-size:13px;padding:4px 10px}
+.tab.on{background:#1C222B;box-shadow:none}
+.search input{background:#0D1015;border:1px solid var(--line);border-radius:6px;font-size:13px}
+.search input:focus{border-color:var(--green);box-shadow:none}
+
+/* Folder cards: flat, bordered tiles instead of the folder shape */
+.folders,.files{gap:12px}
+.folder.glass,.folder{height:auto;display:flex;flex-direction:column;gap:10px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:none;position:relative}
+.folder::before,.folder::after,.folder .paper{display:none}
+.folder.sel{border-color:var(--green);box-shadow:none}
+.folder .ficon,.folder .use,.folder .fb,.folder .more{position:static;left:auto;top:auto;right:auto;bottom:auto}
+.folder .ficon{width:28px;height:28px;border-radius:6px}
+.folder .fb{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.folder .fnm{font-size:14px;font-weight:600}
+.folder .cnt,.folder .use{font-size:12px;color:var(--muted)}
+.folder .more{align-self:flex-end;font-size:12px;color:var(--muted)}
+.folder .ubar{width:100%;height:3px;background:#1C222B;border-radius:2px}
+.folder .ubar i{background:var(--green);border-radius:2px}
+.folder:hover{transform:none;box-shadow:none;border-color:#2F3742}
+.folder:active{transform:none}
+
+/* Files list rows: thin dividers like a Render service list */
+.files{gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.fcard{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none;padding:12px 16px}
+.fcard:last-child{border-bottom:0}
+.fcard:hover{transform:none;box-shadow:none;background:#161B23}
+.fnm{font-size:14px}
+
+/* Status pills */
+.fm span{background:transparent;border:1px solid var(--line);border-radius:4px;font-size:11px;color:var(--muted)}
+.fm span.pool{color:var(--green);background:rgba(70,227,183,.08);border-color:rgba(70,227,183,.25)}
+.hint{background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:none}
+
+/* Responsive: keep the row list on phones */
+@media (max-width:900px){
+  .folder.dcard{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+  .folder.dcard.sel{box-shadow:none;border-color:var(--green)}
+}
