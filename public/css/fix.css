@@ -1,27 +1,18 @@
-/* Synx extra styles. Short on purpose: no stacked overrides, no forced palette. */
+/* Synx extra styles. Plain on purpose: flat colors, no glows, no gradients, no animation. */
 
 /* Layout: the upload box sits above the drive cards so the Upload button is never covered. */
 #drop{position:relative;z-index:2}
 #folders,#foldersSec{position:relative;z-index:0}
 #folders{margin-top:8px}
 
-/* Drive folder tabs: gradient from a lighter tint of the drive color to the drive color */
-.folder::before{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 65%,#fff) 0%,var(--c) 100%)!important}
-
 /* Drive status badges (Healthy / Nearly full) are hidden */
 .folder [style*="text-transform:uppercase"]{display:none!important}
 
-/* Storage bar: green, a little thicker. The fill has a soft gradient and glow in its color (green, or red at 80%+).
-   Static on purpose: the dashboard refreshes every 30 seconds, so an animation would replay each time. */
-.seg{height:14px!important}
-.seg i{background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 55%,#fff));box-shadow:0 0 12px color-mix(in srgb,var(--c) 55%,transparent)}
+/* Bars: flat color, no glow. Storage bar is green, or red at 80% or more (set in storage.js). */
+.seg i,.folder .ubar i,.dbar i{background:var(--c);box-shadow:none}
 
-/* Drive usage bars get the same gradient and glow in the drive's color */
-.folder .ubar i,.dbar i{background:linear-gradient(90deg,var(--c),color-mix(in srgb,var(--c) 55%,#fff));box-shadow:0 0 8px color-mix(in srgb,var(--c) 50%,transparent)}
-
-/* Cards lift a little on hover */
-.fcard,.folder.glass{transition:transform .2s ease,box-shadow .2s ease}
-.fcard:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(0,0,0,.4)}
+/* Cards: no lift or shadow on hover, just a slightly brighter border */
+.fcard:hover{transform:none;box-shadow:none;border-color:rgba(255,255,255,.22)}
 
 /* Folder area (Google Drive style): back arrow, "Folders" label, folder tiles */
 .browse{margin:0 0 20px;display:flex;flex-direction:column;gap:12px}
@@ -32,20 +23,19 @@
 .back:hover{background:rgba(255,255,255,.07)}
 .flabel{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
 .fgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
-.ftile{display:flex;align-items:center;gap:12px;min-height:56px;padding:12px 14px;border-radius:14px;background:var(--glass);border:1px solid var(--line);color:var(--text);font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;min-width:0;transition:border-color .15s,transform .15s}
-.ftile:hover{border-color:rgba(255,255,255,.22);transform:translateY(-2px)}
-.ftile:active{transform:scale(.98)}
-.ftile svg{width:24px;height:24px;flex:none;fill:#FDBA5C;display:block}
+.ftile{display:flex;align-items:center;gap:12px;min-height:56px;padding:12px 14px;border-radius:12px;background:var(--glass);border:1px solid var(--line);color:var(--text);font:inherit;font-size:14px;font-weight:500;text-align:left;cursor:pointer;min-width:0}
+.ftile:hover{border-color:rgba(255,255,255,.22)}
+.ftile svg{width:24px;height:24px;flex:none;fill:#9aa0aa;display:block}
 .ftile span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 
 /* Drive-style file list (list view) */
-.ftab-wrap{overflow-x:auto;border-radius:16px;background:var(--glass);border:1px solid var(--line)}
+.ftab-wrap{overflow-x:auto;border-radius:12px;background:var(--glass);border:1px solid var(--line)}
 .ftab{width:100%;border-collapse:collapse;font-size:14px;min-width:620px}
 .ftab th{position:sticky;top:0;text-align:left;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:12px 14px;border-bottom:1px solid var(--line);background:rgba(0,0,0,.25)}
 .ftab td{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:middle;color:var(--text)}
 .ftab tbody tr:last-child td{border-bottom:0}
 .ftab tbody tr:hover{background:rgba(255,255,255,.04)}
-.ftab tr.picked{background:rgba(24,176,122,.10)}
+.ftab tr.picked{background:rgba(255,255,255,.07)}
 .ftab td.num{white-space:nowrap;color:var(--muted)}
 .tc-name{display:flex;align-items:center;gap:10px;min-width:260px}
 .tc-pick{display:grid;place-items:center;width:24px;height:24px;cursor:pointer;flex:none}
