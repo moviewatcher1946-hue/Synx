@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synx Storage</title>
+<link rel="stylesheet" href="css/host.css">
+<link rel="stylesheet" href="css/extra.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="brand" href="#/"><span class="mark"></span>Synx</a>
+    <div class="ws"><b>My Drives</b></div>
+    <div class="spacer"></div>
+    <input class="search" placeholder="Search files…" id="q">
+    <button class="btn pri sm" id="upbtn">Upload</button>
+    <button class="btn sm" id="logout">Sign out</button>
+  </header>
+  <nav class="side" id="side"></nav>
+  <main><div class="wrap" id="view"></div></main>
+</div>
+<input type="file" id="pick" multiple hidden>
+<div class="tray" id="tray" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
