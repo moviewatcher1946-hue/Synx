@@ -15,8 +15,8 @@
   var CELL = 36;
   var MIN_MS = 7500;
   var MAX_MS = 15000;
-  var cells = [];
-  var stage = -1;
+  var grid = { cols: 0, rows: 0, lit: {} };
+  var last = null;
   var faded = false;
   var minDone = false;
   var loaded = document.readyState === 'complete';
@@ -27,54 +27,64 @@
     return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
   }
 
-  function lightTo(k) {
-    if (k < 0) return;
-    var t = (k + 1) / STEPS.length;
-    cells.forEach(function (o) {
-      if (o.norm <= t) o.el.classList.add('on');
-      else o.el.classList.remove('on');
-    });
-  }
-
   function build() {
     cellsEl.innerHTML = '';
-    cells = [];
-    var w = cellsEl.clientWidth;
-    var h = cellsEl.clientHeight;
-    var cols = Math.ceil(w / CELL);
-    var rows = Math.ceil(h / CELL);
-    var min = Infinity;
-    var max = -Infinity;
-    for (var r = 0; r < rows; r++) {
-      for (var c = 0; c < cols; c++) {
-        if ((c * 3 + r * 5) % 7 === 0) continue;
-        var x = c / Math.max(1, cols - 1);
-        var y = 1 - r / Math.max(1, rows - 1);
-        var score = x * 0.55 + y * 0.45 + (((c * 7 + r * 13) % 10) / 25);
-        var el = document.createElement('i');
-        el.className = 'sp-blk';
-        el.style.left = (c * CELL) + 'px';
-        el.style.top = (r * CELL) + 'px';
-        el.style.width = (CELL - 2) + 'px';
-        el.style.height = (CELL - 2) + 'px';
-        cellsEl.appendChild(el);
-        cells.push({ el: el, score: score });
-        if (score < min) min = score;
-        if (score > max) max = score;
+    grid.cols = Math.ceil(cellsEl.clientWidth / CELL);
+    grid.rows = Math.ceil(cellsEl.clientHeight / CELL);
+    grid.lit = {};
+    last = null;
+  }
+
+  function cellAt(clientX, clientY) {
+    var rect = cellsEl.getBoundingClientRect();
+    var x = clientX - rect.left;
+    var y = clientY - rect.top;
+    if (x < 0 || y < 0 || x > rect.width || y > rect.height) return null;
+    return { c: Math.floor(x / CELL), r: Math.floor(y / CELL) };
+  }
+
+  function light(c, r) {
+    if (c < 0 || r < 0 || c >= grid.cols || r >= grid.rows) return;
+    var key = c + ':' + r;
+    if (grid.lit[key]) return;
+    var el = document.createElement('i');
+    el.className = 'sp-blk';
+    el.style.left = (c * CELL) + 'px';
+    el.style.top = (r * CELL) + 'px';
+    el.style.width = (CELL - 2) + 'px';
+    el.style.height = (CELL - 2) + 'px';
+    cellsEl.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('on'); });
+    grid.lit[key] = true;
+  }
+
+  function trail(p) {
+    if (!last) {
+      light(p.c, p.r);
+    } else {
+      var dc = p.c - last.c;
+      var dr = p.r - last.r;
+      var steps = Math.max(Math.abs(dc), Math.abs(dr));
+      for (var i = 0; i <= steps; i++) {
+        var t = steps === 0 ? 0 : i / steps;
+        light(Math.round(last.c + dc * t), Math.round(last.r + dr * t));
       }
     }
-    var span = (max - min) || 1;
-    cells.forEach(function (o) { o.norm = (o.score - min) / span; });
-    lightTo(stage);
+    last = p;
+  }
+
+  function onPointer(e) {
+    if (faded) return;
+    var p = cellAt(e.clientX, e.clientY);
+    if (!p) { last = null; return; }
+    trail(p);
   }
 
   function showStep(k) {
-    stage = k;
     var line = document.createElement('div');
     line.innerHTML = '<span class="t">' + stamp() + '</span>' + STEPS[k];
     logEl.appendChild(line);
     requestAnimationFrame(function () { line.classList.add('on'); });
-    lightTo(k);
   }
 
   function fade() {
@@ -90,6 +100,8 @@
 
   build();
   window.addEventListener('resize', build);
+  splash.addEventListener('pointermove', onPointer);
+  splash.addEventListener('pointerdown', onPointer);
   STEPS.forEach(function (_, i) {
     setTimeout(function () { showStep(i); }, 300 + i * 900);
   });
