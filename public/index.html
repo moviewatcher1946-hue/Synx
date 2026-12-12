@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/css/render.css">
 <link rel="stylesheet" href="/css/render-motion.css">
 <link rel="stylesheet" href="/css/folders.css">
+<link rel="stylesheet" href="/css/topbar.css">
 <link rel="stylesheet" href="/css/splash.css">
 </head>
 <body>
@@ -36,6 +37,18 @@
     <div class="legal"><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><button id="logout">Sign out</button></div>
   </div>
   <main>
+    <header class="sxbar">
+      <div class="sxbar-l">
+        <span class="logo"><svg viewBox="0 0 2000 2000" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg></span>
+        <span>Synx</span>
+        <span class="sxcrumb">/ Drives</span>
+      </div>
+      <div class="sxbar-r">
+        <button class="sxbtn hide-sm" type="button" data-slash>Search <kbd>/</kbd></button>
+        <button class="sxbtn go" type="button" data-fwd="upBtn">Upload</button>
+        <a class="sxbtn hide-sm" href="/api/accounts/connect">Connect account</a>
+      </div>
+    </header>
     <header class="top"><h1>Dashboard</h1><p>Your connected Drive accounts, pooled.</p></header>
     <div id="demoBar" class="demo" hidden>Sample data. Sign in to see and manage your own accounts.</div>
     <div class="drop" id="drop">
@@ -107,6 +120,15 @@
   <p class="pl-info" id="plInfo"></p>
 </dialog>
 <div id="pvm" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle"><div class="pvbox"><div class="pvhead"><span id="pvTitle"></span><button class="del" id="pvClose" aria-label="Close preview">Close</button></div><div id="pvBody" class="pvbody"></div></div></div>
+<script>
+  // Top bar buttons: Upload and the other actions forward to the existing controls, and Search reuses the "/" shortcut.
+  document.querySelectorAll('[data-fwd]').forEach(function (b) {
+    b.addEventListener('click', function () { document.getElementById(b.dataset.fwd).click(); });
+  });
+  document.querySelectorAll('[data-slash]').forEach(function (b) {
+    b.addEventListener('click', function () { window.dispatchEvent(new KeyboardEvent('keydown', { key: '/' })); });
+  });
+</script>
 <script src="/js/splash.js" defer></script>
 <script type="module" src="/js/main.js"></script>
 </body>
