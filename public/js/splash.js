@@ -19,7 +19,7 @@
   var BOX_LINES = ['WELCOME TO', 'SYNX'];
   var MIN_MS = 16000;
   var MAX_MS = 25000;
-  var CELL = 100;
+  var CELL = 100;     // every painted block is one full square grid cell
   var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
   var HOLD_MS = 2600;
   var state = { cols: 0, rows: 0, lit: {}, last: null };
@@ -57,20 +57,13 @@
     return { c: Math.floor(x / CELL), r: Math.floor(y / CELL) };
   }
 
-  // Each painted cell is partly covered (full, half, or a strip) and has its own texture.
+  // Every block is a full square cell; only the inner texture varies.
   function fill(el, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
-    var mode = Math.floor(rnd() * 6);
-    var x = 0, y = 0, w = CELL, h = CELL;
-    if (mode === 1) { w = CELL / 2; }
-    if (mode === 2) { x = CELL / 2; w = CELL / 2; }
-    if (mode === 3) { h = CELL / 2; }
-    if (mode === 4) { y = CELL / 2; h = CELL / 2; }
-    if (mode === 5) { w = CELL * 0.6; h = CELL * 0.6; }
-    el.style.left = (c * CELL + x) + 'px';
-    el.style.top = (r * CELL + y) + 'px';
-    el.style.width = w + 'px';
-    el.style.height = h + 'px';
+    el.style.left = (c * CELL) + 'px';
+    el.style.top = (r * CELL) + 'px';
+    el.style.width = CELL + 'px';
+    el.style.height = CELL + 'px';
     var stripeRow = rnd() < 0.35 ? Math.floor(rnd() * 8) : -1;
     for (var i = 0; i < 8; i++) {
       for (var j = 0; j < 8; j++) {
