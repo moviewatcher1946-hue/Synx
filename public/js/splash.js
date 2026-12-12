@@ -22,7 +22,8 @@
   var CELL_MIN = 60;
   var CELL_MAX = 140;
   var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
-  var HOLD_MS = 3800; // how long a painted block stays before it slides out
+  var HOLD_MS = 3400; // how long a painted block stays before it slides out
+  var STAGGER_MS = 260; // each block starts a little apart from its neighbours, so they never move in sync
   // Grid from the reference screenshot, measured from its leftmost column (column 0).
   // For each row, the column where its first cell starts. Every row runs to the right edge.
   // Cells outside this shape never exist, so they never draw and never paint.
@@ -94,6 +95,8 @@
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
     var inner = document.createElement('div');
     inner.className = 'sp-fill';
+    // Small per-block delay so neighbouring blocks never move together.
+    inner.style.transitionDelay = Math.round(rnd() * STAGGER_MS) + 'ms';
     wrap.appendChild(inner);
     var stripeRow = rnd() < 0.35 ? Math.floor(rnd() * 8) : -1;
     for (var i = 0; i < 8; i++) {

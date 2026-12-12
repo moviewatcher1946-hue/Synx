@@ -8,8 +8,8 @@
 .sp-cell.r{border-right:1px solid #3c3c3c}
 /* Each block is clipped to its own cell, so the slide reveals inside the cell and never crosses a neighbour. */
 .sp-blk{position:absolute;overflow:hidden;pointer-events:none}
-.sp-fill{position:absolute;inset:0;background:#8000ff;transform:translateX(-100%);transition:transform .5s cubic-bezier(.4,0,.6,1)}
-.sp-blk.on .sp-fill{transform:translateX(0);transition:transform .7s cubic-bezier(.3,0,.2,1)}
+.sp-fill{position:absolute;inset:0;background:#8000ff;transform:translateX(-100%);transition:transform .4s cubic-bezier(.4,0,.6,1)}
+.sp-blk.on .sp-fill{transform:translateX(0);transition:transform .45s cubic-bezier(.3,0,.2,1)}
 .sp-px{position:absolute;width:12.5%;height:12.5%}
 .sp-px.a{background:#2de2c4}
 .sp-px.b{background:#ff3fd0}
