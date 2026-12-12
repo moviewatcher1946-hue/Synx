@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Synx · Starting up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@500;600&display=swap">
+<link rel="stylesheet" href="waking.css">
+</head>
+<body data-target="https://drivepool-6jtr.onrender.com">
+<main class="stage">
+  <header class="brand">
+    <svg class="mark" viewBox="0 0 2000 2000" role="img" aria-label="Synx logo"><path fill="currentColor" fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg>
+    <span>Synx</span>
+  </header>
+
+  <section class="log" id="log" aria-live="polite"></section>
+
+  <aside class="note" aria-label="Why this takes a moment">
+    <p>Synx runs on a free instance that spins down when nobody is using it. The first visit starts it again, which takes about a minute.</p>
+    <p>Your files stay in your Google Drive accounts the whole time. You will be taken to Synx automatically when it is ready.</p>
+  </aside>
+
+  <a class="cta" id="cta" href="#">Open Synx <span aria-hidden="true">&rarr;</span></a>
+
+  <div class="grid" id="grid" title="Click the boxes"></div>
+
+  <div class="status" role="status">
+    <svg class="sp" id="sp" viewBox="0 0 16 17" aria-hidden="true"><path d="M4.99787 2.74907C5.92398 2.26781 6.95232 2.01691 7.99583 2.01758V3.01758C7.10643 3.01768 6.23035 3.23389 5.44287 3.64765C4.6542 4.06203 3.97808 4.66213 3.47279 5.39621C2.9675 6.13029 2.64821 6.97632 2.54245 7.86138C2.51651 8.07844 2.5036 8.29625 2.50359 8.51367H1.49585C1.49602 8.23118 1.51459 7.94821 1.55177 7.66654C1.68858 6.62997 2.07326 5.64172 2.67319 4.78565C3.27311 3.92958 4.07056 3.23096 4.99787 2.74907Z"/><path d="M8 14.0137C11.0376 14.0137 13.5 11.5512 13.5 8.51367C13.5 5.47611 11.0376 3.01367 8 3.01367C4.96243 3.01367 2.5 5.47611 2.5 8.51367C2.5 11.5512 4.96243 14.0137 8 14.0137ZM8 15.0137C11.5899 15.0137 14.5 12.1035 14.5 8.51367C14.5 4.92382 11.5899 2.01367 8 2.01367C4.41015 2.01367 1.5 4.92382 1.5 8.51367C1.5 12.1035 4.41015 15.0137 8 15.0137Z"/></svg>
+    <span id="statusTxt">Application loading</span>
+  </div>
+</main>
+<script src="waking.js"></script>
+</body>
+</html>
