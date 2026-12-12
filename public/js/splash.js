@@ -51,15 +51,27 @@
   // Cells removed from the shape, as "column:row". Row 3, column 2 was marked for removal.
   var HOLES = { '2:3': true };
 
-  // The five designs from the reference. Each is an 8x8 map: '.' empty, 'p' purple,
-  // 'l' lavender band (full-width row), 'L' lavender block, 'g' green, 'k' pink, 'w' pale checker.
-  // These are approximations read from the screenshot, not exact pixel copies.
+  // Designs. Each is an 8x8 map: '.' empty, 'l' lavender band (full-width row), 'L' lavender block,
+  // 'g' green, 'k' pink, 'w' pale checker.
+  // Designs 1-5 are approximations read from the reference screenshot.
+  // Designs 6-8 are my own, not from the reference.
   var DESIGNS = [
+    // 1. Lavender bands (reference)
     ['........', 'llllllll', '........', 'lll.....', '........', 'llllllll', '........', 'kkk.....'],
+    // 2. Lavender blocks (reference)
     ['........', 'LLLL....', 'LLLL....', 'LLLL....', '........', '........', 'w.w.w.w.', '.w.w.w.w'],
+    // 3. Pink square (reference)
     ['........', '..kk....', '..kk....', '........', '........', 'w.w.w.w.', '.w.w.w.w', 'w.w.w.w.'],
+    // 4. Green chevrons (reference)
     ['........', '........', 'gg.gg.gg', '.g.gg.g.', '..g..g..', '........', 'gg.gg.gg', '..g..g..'],
-    ['.......w', '......w.', '.......w', '......w.', '.......w', '......w.', '.......w', '......w.']
+    // 5. Pale checker (reference)
+    ['.......w', '......w.', '.......w', '......w.', '.......w', '......w.', '.......w', '......w.'],
+    // 6. Lavender staircase (mine)
+    ['L.......', 'LL......', 'LLL.....', 'LLLL....', '.LLL....', '..LL....', '...L....', '........'],
+    // 7. Green frame with a pink centre (mine)
+    ['gggggggg', 'g......g', 'g.kk...g', 'g.kk...g', 'g......g', 'g......g', 'g......g', 'gggggggg'],
+    // 8. Pink dots with lavender lines (mine)
+    ['k.k.k.k.', '.k.k.k.k', 'l.......', '........', '.......l', '........', 'k.k.k.k.', '.k.k.k.k']
   ];
   var faded = false;
   var minDone = false;
@@ -133,8 +145,8 @@
     return { c: c, r: r };
   }
 
-  // Each block picks one of the five designs at random, then may be mirrored left-right and/or flipped top-bottom.
-  // That gives 20 variations from the same five designs, and each block picks them fresh every time it appears.
+  // Each block picks one of the designs at random, then may be mirrored left-right and/or flipped top-bottom.
+  // Each block picks them fresh every time it appears.
   function fill(wrap, c, r, rnd) {
     var inner = document.createElement('div');
     inner.className = 'sp-fill';
@@ -148,7 +160,7 @@
       for (var j = 0; j < 8; j++) {
         var srcCol = flipH ? 7 - j : j;
         var ch = design[srcRow].charAt(srcCol);
-        if (ch === '.' || ch === 'p') continue;
+        if (ch === '.') continue;
         var px = document.createElement('i');
         var cls = ch === 'g' ? 'a' : ch === 'k' ? 'b' : ch === 'l' ? 'l' : 'c';
         px.className = 'sp-px ' + cls;
