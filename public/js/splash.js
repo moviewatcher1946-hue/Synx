@@ -21,6 +21,9 @@
   var MAX_MS = 28000;
   // The reference grid is 8 columns across and 8 rows down, anchored to the right edge of the panel.
   var COLS_ACROSS = 8;
+  // Reference cell size measured from the reference screenshot: about 5.4% of viewport width and 11.3% of viewport height.
+  var CELL_W_RATIO = 0.0536;
+  var CELL_H_RATIO = 0.1126;
   var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
   var HOLD_MS = 3400; // how long a painted block stays before it slides out
   var STAGGER_MS = 260; // each block starts a little apart from its neighbours, so they never move in sync
@@ -79,8 +82,10 @@
     cellsEl.querySelectorAll('.sp-blk').forEach(function (n) { n.remove(); });
     var w = cellsEl.clientWidth;
     var h = cellsEl.clientHeight;
-    // Pick the cell size so all 8 columns and all 8 rows fit inside the panel, so nothing is cut off.
-    state.cell = Math.max(1, Math.floor(Math.min(w / COLS_ACROSS, h / ROWS_ACROSS)));
+    // Cell size follows the reference proportions for this window, and still fits all 8 columns and rows in the panel.
+    var byViewport = Math.min(window.innerWidth * CELL_W_RATIO, window.innerHeight * CELL_H_RATIO);
+    var byPanel = Math.min(w / COLS_ACROSS, h / ROWS_ACROSS);
+    state.cell = Math.max(1, Math.floor(Math.min(byViewport, byPanel)));
     state.cols = COLS_ACROSS;
     state.rows = ROWS_ACROSS;
     // Anchor the grid to the panel's right edge and top, so it sits where the reference sits.
