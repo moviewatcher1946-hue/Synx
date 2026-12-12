@@ -1,4 +1,10 @@
 (function () {
+  // Fail-safe: whatever happens below, the splash is removed after 9 seconds so the dashboard can never be hidden behind it.
+  setTimeout(function () {
+    var s = document.getElementById('splash');
+    if (s) s.remove();
+  }, 9000);
+
   var splash = document.getElementById('splash');
   if (!splash) return;
   var cellsEl = document.getElementById('spCells');
@@ -19,7 +25,7 @@
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
   var MIN_MS = 18000;
   var MAX_MS = 28000;
-  // The reference grid is 8 columns across and 8 rows down, anchored to the right edge of the panel.
+  // The reference grid is 8 columns across, anchored to the right edge of the panel.
   var COLS_ACROSS = 8;
   // Reference cell size: 84 px in a 1568 px wide window, so a cell is 84 / 1568 = 5.36% of the window width.
   var CELL_W_RATIO = 84 / 1568;
@@ -43,8 +49,7 @@
     '||     █    ███      █████   █   █   █ █   █     ||',
     '||                                               ||'
   ];
-  var MIN_MS_PLACEHOLDER = 0;
-  var CELL = 100;     // every painted block is one full square grid cell
+  var CELL = 100;
   var state = { cell: 100, ox: 0, oy: 0, cols: 0, rows: 0, lit: {}, last: null };
   // Grid from the reference screenshot, measured from its leftmost column (column 0).
   // For each row, the column where its first cell starts. Every row runs to the right edge.
