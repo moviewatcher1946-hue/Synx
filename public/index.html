@@ -138,36 +138,7 @@
   <p class="pl-info" id="plInfo"></p>
 </dialog>
 <div id="pvm" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle"><div class="pvbox"><div class="pvhead"><span id="pvTitle"></span><button class="del" id="pvClose" aria-label="Close preview">Close</button></div><div id="pvBody" class="pvbody"></div></div></div>
-<script>
-  // Top bar buttons: New forwards to the sidebar Upload button, and Search reuses the "/" shortcut.
-  document.querySelectorAll('[data-fwd]').forEach(function (b) {
-    b.addEventListener('click', function () { document.getElementById(b.dataset.fwd).click(); });
-  });
-  document.querySelectorAll('[data-slash]').forEach(function (b) {
-    b.addEventListener('click', function () { window.dispatchEvent(new KeyboardEvent('keydown', { key: '/' })); });
-  });
-
-  // Status strip: mirrors what the dashboard already shows (storage text, drive cards, demo flag).
-  (function () {
-    var badge = document.getElementById('sxBadge');
-    var store = document.getElementById('sxStore');
-    var drives = document.getElementById('sxDrives');
-    var mode = document.getElementById('sxMode');
-    function sync() {
-      var st = document.getElementById('stTxt');
-      var txt = st && st.textContent.trim();
-      store.textContent = txt || '\u2013';
-      var n = document.querySelectorAll('#folders .folder:not(.skel)').length;
-      drives.textContent = n ? String(n) : '\u2013';
-      var demo = !document.getElementById('demoBar').hidden;
-      badge.textContent = demo ? 'Demo' : 'Connected';
-      badge.classList.toggle('demo', demo);
-      mode.textContent = demo ? 'Sample data' : 'Your drives';
-    }
-    new MutationObserver(sync).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
-    sync();
-  })();
-</script>
+<script src="/js/topbar.js" defer></script>
 <script src="/js/splash.js" defer></script>
 <script type="module" src="/js/main.js"></script>
 </body>
