@@ -15,8 +15,6 @@
   // Timing from the reference frames: the 10.5s frame already shows lines 1-5,
   // so line 1 ~0.3s and line 5 is in place by ~10s. Lines 6-7 are estimates.
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
-  var BOX_AFTER = 1;
-  var BOX_LINES = ['WELCOME TO', 'SYNX'];
   var MIN_MS = 16000;
   var MAX_MS = 25000;
   var CELL = 100;     // every painted block is one full square grid cell
@@ -140,17 +138,6 @@
     var line = document.createElement('div');
     line.innerHTML = '<span class="t">' + stamp() + '</span>' + STEPS[k];
     logEl.appendChild(line);
-    if (k === BOX_AFTER) {
-      var box = document.createElement('div');
-      box.className = 'sp-box';
-      box.setAttribute('aria-hidden', 'true');
-      BOX_LINES.forEach(function (text) {
-        var s = document.createElement('span');
-        s.textContent = text;
-        box.appendChild(s);
-      });
-      logEl.appendChild(box);
-    }
   }
 
   function fade() {
