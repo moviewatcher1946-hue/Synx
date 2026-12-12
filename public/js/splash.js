@@ -17,8 +17,23 @@
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
   var MIN_MS = 16000;
   var MAX_MS = 25000;
-  var CELL = 100;     // every painted block is one full square grid cell
-  var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
+  var CELL = 100;
+  // Arrangement from the reference screenshot, in cell offsets (col, row).
+  // Approximate: the screenshot is small, so refine this against a larger one.
+  var ARRANGEMENT = [
+    [0, 0], [1, 0], [2, 0],
+    [2, 1], [3, 1],
+    [1, 2], [2, 2], [3, 2],
+    [3, 3], [4, 3], [5, 3],
+    [3, 4], [4, 4],
+    [2, 5], [3, 5],
+    [2, 6], [3, 6],
+    [2, 7], [3, 7]
+  ];
+  var ARRANGE_AT = 1500;     // when the arrangement starts sliding in
+  var ARRANGE_STAGGER = 70;  // ms between cells
+  var ARRANGE_HOLD = 3200;   // how long the arrangement stays before it slides out
+  var KEEP = 0.85;
   var HOLD_MS = 2600;
   var state = { cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
@@ -84,7 +99,7 @@
     }
   }
 
-  function paint(c, r, force) {
+  function paint(c, r, force, holdOverride) {
     if (c < 0 || r < 0 || c >= state.cols || r >= state.rows) return;
     var key = c + ':' + r;
     if (state.lit[key]) return;
@@ -99,11 +114,22 @@
     cellsEl.appendChild(el);
     el.offsetWidth;
     el.classList.add('on');
-    var hold = HOLD_MS + ((c * 13 + r * 7) % 9) * 120;
+    var hold = holdOverride || (HOLD_MS + ((c * 13 + r * 7) % 9) * 120);
     setTimeout(function () {
       el.classList.remove('on');
       setTimeout(function () { el.remove(); delete state.lit[key]; }, 400);
     }, hold);
+  }
+
+  // Paints the reference arrangement, anchored in the upper-middle of the grid.
+  function paintArrangement() {
+    var ox = Math.max(0, Math.floor(state.cols * 0.2));
+    var oy = Math.max(0, Math.floor(state.rows * 0.12));
+    ARRANGEMENT.forEach(function (p, i) {
+      setTimeout(function () {
+        paint(ox + p[0], oy + p[1], true, ARRANGE_HOLD + i * 40);
+      }, ARRANGE_AT + i * ARRANGE_STAGGER);
+    });
   }
 
   // Moving between cells paints the cells of a stair step, so the painted shape stays connected.
@@ -158,6 +184,7 @@
   STEPS.forEach(function (_, i) {
     setTimeout(function () { showStep(i); }, STEP_AT[i]);
   });
+  paintArrangement();
   setTimeout(function () { minDone = true; maybeFade(); }, MIN_MS);
   if (!loaded) window.addEventListener('load', function () { loaded = true; maybeFade(); });
   setTimeout(fade, MAX_MS);
