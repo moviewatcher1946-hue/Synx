@@ -30,9 +30,9 @@
     [2, 6], [3, 6],
     [2, 7], [3, 7]
   ];
-  var ARRANGE_AT = 2000;      // when the arrangement starts revealing
-  var ARRANGE_STAGGER = 180;  // ms between cells, slow enough to read each reveal
-  var ARRANGE_HOLD = 4500;    // how long the arrangement stays before it clears
+  var ARRANGE_AT = 2000;
+  var ARRANGE_STAGGER = 180;
+  var ARRANGE_HOLD = 4500;
   var KEEP = 0.85;
   var HOLD_MS = 3400;
   var state = { cols: 0, rows: 0, lit: {}, last: null };
@@ -70,31 +70,35 @@
     return { c: Math.floor(x / CELL), r: Math.floor(y / CELL) };
   }
 
-  // The cell wrapper is clipped; the purple fill slides inside it. Only the texture varies per cell.
+  // Texture: irregular horizontal bands and short bars of different widths, like the reference.
+  // No grid of squares, so a cell never reads as a box inside a box.
   function fill(wrap, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
     var inner = document.createElement('div');
     inner.className = 'sp-fill';
     wrap.appendChild(inner);
-    var stripeRow = rnd() < 0.35 ? Math.floor(rnd() * 8) : -1;
-    for (var i = 0; i < 8; i++) {
-      for (var j = 0; j < 8; j++) {
-        var roll = rnd();
-        var kind = roll < 0.1 ? 'a' : roll < 0.14 ? 'b' : roll < 0.2 ? 'c' : '';
-        if (kind) {
-          var px = document.createElement('i');
-          px.className = 'sp-px ' + kind;
-          px.style.left = (j * 12.5) + '%';
-          px.style.top = (i * 12.5) + '%';
-          inner.appendChild(px);
-        }
-      }
-      if (i === stripeRow) {
-        var line = document.createElement('i');
-        line.className = 'sp-px l';
-        line.style.top = (i * 12.5 + 5) + '%';
-        inner.appendChild(line);
-      }
+    var bands = 3 + Math.floor(rnd() * 4);
+    for (var b = 0; b < bands; b++) {
+      var bar = document.createElement('i');
+      var isWide = rnd() < 0.3;
+      bar.className = 'sp-bar';
+      bar.style.left = (rnd() * 55) + '%';
+      bar.style.width = (isWide ? 40 + rnd() * 50 : 15 + rnd() * 30) + '%';
+      bar.style.top = (rnd() * 92) + '%';
+      bar.style.height = (1 + Math.floor(rnd() * 4)) + 'px';
+      var roll = rnd();
+      if (roll < 0.12) { bar.classList.add('cy'); }
+      else if (roll < 0.18) { bar.classList.add('pk'); }
+      inner.appendChild(bar);
+    }
+    if (rnd() < 0.5) {
+      var stripe = document.createElement('i');
+      stripe.className = 'sp-bar';
+      stripe.style.left = '0';
+      stripe.style.width = '100%';
+      stripe.style.top = (rnd() * 90) + '%';
+      stripe.style.height = '1px';
+      inner.appendChild(stripe);
     }
   }
 
@@ -122,7 +126,6 @@
     }, hold);
   }
 
-  // Paints the reference arrangement, anchored in the upper-middle of the grid.
   function paintArrangement() {
     var ox = Math.max(0, Math.floor(state.cols * 0.2));
     var oy = Math.max(0, Math.floor(state.rows * 0.12));
@@ -133,7 +136,6 @@
     });
   }
 
-  // Moving between cells paints the cells of a stair step, so the painted shape stays connected.
   function trail(p) {
     var last = state.last;
     paint(p.c, p.r, true);

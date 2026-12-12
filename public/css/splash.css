@@ -5,11 +5,9 @@
 .sp-blk{position:absolute;width:100px;height:100px;overflow:hidden;pointer-events:none}
 .sp-fill{position:absolute;inset:0;background:#8000ff;transform:translateX(-100%);transition:transform .5s cubic-bezier(.4,0,.6,1)}
 .sp-blk.on .sp-fill{transform:translateX(0);transition:transform .6s cubic-bezier(.3,0,.2,1)}
-.sp-px{position:absolute;width:12.5%;height:12.5%}
-.sp-px.a{background:#2de2c4}
-.sp-px.b{background:#ff3fd0}
-.sp-px.c{background:#e6dcff}
-.sp-px.l{position:absolute;left:0;width:100%;height:2px;background:#e6dcff}
+.sp-bar{position:absolute;display:block;background:#e6dcff}
+.sp-bar.cy{background:#2de2c4}
+.sp-bar.pk{background:#ff3fd0}
 .sp-top{display:flex;align-items:center;position:relative}
 .sp-brand{display:flex;align-items:center;gap:10px;font-family:Inter,system-ui,sans-serif;font-weight:600;font-size:22px;color:#fff}
 .sp-brand svg{width:22px;height:22px}
