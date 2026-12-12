@@ -20,6 +20,10 @@
   var CELL = 100;     // every painted block is one full square grid cell
   var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
   var HOLD_MS = 2600;
+  // Grid from the reference screenshot: for each row, the first column that has a cell.
+  // Rows run top to bottom and each row extends to the right edge of the grid.
+  // Gaps are rows whose first column jumps, which leaves the missing outlines seen in the reference.
+  var GRID_START = [5, 4, 6, 7, 6, 7, 6, 9];
   var state = { cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
   var minDone = false;
@@ -39,12 +43,33 @@
     };
   }
 
+  function inGrid(c, r) {
+    return r >= 0 && r < GRID_START.length && c >= GRID_START[r] && c < state.cols;
+  }
+
+  // Draws each cell as its own box. Each edge is drawn once: top and left always, bottom and right only where nothing is drawn beyond.
+  function drawGrid() {
+    cellsEl.querySelectorAll('.sp-cell').forEach(function (n) { n.remove(); });
+    for (var r = 0; r < GRID_START.length; r++) {
+      for (var c = GRID_START[r]; c < state.cols; c++) {
+        var el = document.createElement('div');
+        el.className = 'sp-cell';
+        if (!inGrid(c, r + 1)) el.classList.add('b');
+        if (!inGrid(c + 1, r)) el.classList.add('r');
+        el.style.left = (c * CELL) + 'px';
+        el.style.top = (r * CELL) + 'px';
+        cellsEl.appendChild(el);
+      }
+    }
+  }
+
   function build() {
     cellsEl.querySelectorAll('.sp-blk').forEach(function (n) { n.remove(); });
     state.cols = Math.ceil(cellsEl.clientWidth / CELL);
     state.rows = Math.ceil(cellsEl.clientHeight / CELL);
     state.lit = {};
     state.last = null;
+    drawGrid();
   }
 
   function cellAt(clientX, clientY) {
