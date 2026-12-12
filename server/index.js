@@ -20,7 +20,10 @@ app.use("/api",auth,accounts,files,upload,assistant,views);
 app.get(["/","/index.html"],(req,res)=>authed(req)?res.sendFile(path.join(pub,"index.html")):res.type("html").send(PAGE["home.html"])); // dashboard loads straight away; data needs sign-in
 app.get(["/privacy.html","/terms.html"],(req,res)=>res.type("html").send(PAGE[req.path.slice(1)]));
 app.get(["/sw.js","/sw-core.js"],(req,res)=>{res.set("Cache-Control","no-cache");res.sendFile(path.join(pub,req.path.slice(1)))});
+// The Synx start screen (public/waking). Preview it here with /waking?preview. For real use, host that folder on an always-on static host.
+app.get(["/waking","/waking/"],(req,res)=>{res.set("Cache-Control","no-cache");res.sendFile(path.join(pub,"waking/index.html"))});
 // Code and styles must be re-checked on every visit, so a new deploy shows up on reload instead of a cached old copy.
 app.use(express.static(pub,{index:false,setHeaders:(res,file)=>{if(/\.(js|css|html)$/.test(file))res.set("Cache-Control","no-cache")}}));
-app.get("/healthz",(req,res)=>res.send("ok"));
+// The start screen asks this from another origin to learn when the server is awake. It only ever returns "ok".
+app.get("/healthz",(req,res)=>{res.set("Access-Control-Allow-Origin","*");res.send("ok")});
 app.listen(cfg.port,()=>console.log(`Synx on ${cfg.origin}`));
