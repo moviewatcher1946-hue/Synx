@@ -14,12 +14,9 @@
 </head>
 <body>
 <div id="splash" role="status" aria-live="polite">
-  <div class="sp-grid" aria-hidden="true"><i class="sp-blk b1"></i><i class="sp-blk b2"></i><i class="sp-blk b3"></i></div>
+  <div class="sp-cells" id="spCells" aria-hidden="true"></div>
   <div class="sp-top"><div class="sp-brand"><svg viewBox="0 0 2000 2000" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg>Synx</div></div>
-  <div class="sp-log">
-    <div><span class="t" id="spT1"></span>INCOMING HTTP REQUEST DETECTED ...</div>
-    <div><span class="t" id="spT2"></span>SERVICE WAKING UP ...</div>
-  </div>
+  <div class="sp-log" id="spLog"></div>
   <div class="sp-bottom">
     <span class="sp-tag">YOUR DRIVES, POOLED</span>
     <span class="sp-status"><span class="sp-spin" aria-hidden="true"></span>APPLICATION LOADING</span>
@@ -109,31 +106,7 @@
   <p class="pl-info" id="plInfo"></p>
 </dialog>
 <div id="pvm" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle"><div class="pvbox"><div class="pvhead"><span id="pvTitle"></span><button class="del" id="pvClose" aria-label="Close preview">Close</button></div><div id="pvBody" class="pvbody"></div></div></div>
-<script>
-(function () {
-  var splash = document.getElementById('splash');
-  if (!splash) return;
-  var pad = function (n) { return String(n).padStart(2, '0'); };
-  var now = new Date();
-  var stamp = pad(now.getHours()) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds());
-  document.getElementById('spT1').textContent = stamp;
-  document.getElementById('spT2').textContent = stamp;
-  var shownAt = Date.now();
-  var done = false;
-  function hide() {
-    if (done) return;
-    done = true;
-    var wait = Math.max(0, 1800 - (Date.now() - shownAt));
-    setTimeout(function () {
-      splash.classList.add('gone');
-      setTimeout(function () { splash.remove(); }, 450);
-    }, wait);
-  }
-  if (document.readyState === 'complete') hide();
-  else window.addEventListener('load', hide);
-  setTimeout(hide, 8000);
-})();
-</script>
+<script src="/js/splash.js" defer></script>
 <script type="module" src="/js/main.js"></script>
 </body>
 </html>
