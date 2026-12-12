@@ -51,6 +51,16 @@
   var ROWS_ACROSS = GRID_START.length;
   // Cells removed from the shape, as "column:row". Row 3, column 2 was marked for removal.
   var HOLES = { '2:3': true };
+
+  // Five repeating textures taken from the reference. a = green, b = pink, c = pale lavender.
+  // Each is an 8x8 pixel map: '.' is empty, and the bands are full-width rows.
+  var PATTERNS = [
+    ['........', 'cccccc..', '........', 'cccccccc', '........', '........', 'cc......', '........'],
+    ['..bb....', '..bb....', '........', '....cc..', '....cc..', '........', 'a.a.a.a.', '........'],
+    ['aa.aa.aa', 'a.aa.aa.', '..a..a..', '........', '........', '........', '........', '........'],
+    ['........', '........', '........', 'bbbbbbbb', '........', 'cccc....', '........', '........'],
+    ['c.c.c.c.', '.c.c.c.c', 'c.c.c.c.', '.c.c.c.c', '........', '........', '........', '........']
+  ];
   var faded = false;
   var minDone = false;
   var loaded = document.readyState === 'complete';
@@ -127,8 +137,7 @@
     return { c: c, r: r };
   }
 
-  // Texture of one block, matching the reference: a solid purple field with horizontal lavender bands
-  // (thin and thick, at different heights) and clusters of green and pink pixels on a 12.5% grid.
+  // Each cell takes one of the five patterns, chosen from its position, so the same shapes repeat across the grid.
   function fill(wrap, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
     var inner = document.createElement('div');
@@ -136,27 +145,16 @@
     // Small per-block delay so neighbouring blocks never move together.
     inner.style.transitionDelay = Math.round(rnd() * STAGGER_MS) + 'ms';
     wrap.appendChild(inner);
-    // Horizontal bands: 3 to 6 per block, each 2% or 6% of the block tall.
-    var bands = 3 + Math.floor(rnd() * 4);
-    for (var b = 0; b < bands; b++) {
-      var band = document.createElement('i');
-      band.className = 'sp-px l';
-      band.style.top = Math.floor(rnd() * 94) + '%';
-      band.style.height = (rnd() < 0.5 ? 2 : 6) + '%';
-      inner.appendChild(band);
-    }
-    // Pixel clusters: green (a), pink (b) and pale lavender (c), placed on the 8x8 grid.
+    var pattern = PATTERNS[(c * 3 + r * 2) % PATTERNS.length];
     for (var i = 0; i < 8; i++) {
       for (var j = 0; j < 8; j++) {
-        var roll = rnd();
-        var kind = roll < 0.12 ? 'a' : roll < 0.18 ? 'b' : roll < 0.26 ? 'c' : '';
-        if (kind) {
-          var px = document.createElement('i');
-          px.className = 'sp-px ' + kind;
-          px.style.left = (j * 12.5) + '%';
-          px.style.top = (i * 12.5) + '%';
-          inner.appendChild(px);
-        }
+        var ch = pattern[i].charAt(j);
+        if (ch === '.') continue;
+        var px = document.createElement('i');
+        px.className = 'sp-px ' + (ch === 'a' ? 'a' : ch === 'b' ? 'b' : 'c');
+        px.style.left = (j * 12.5) + '%';
+        px.style.top = (i * 12.5) + '%';
+        inner.appendChild(px);
       }
     }
   }
