@@ -1,0 +1,61 @@
+/* Synx start screen, laid out after Render's "service waking up" page (from the screenshot):
+   #141414 background, mono uppercase log with grey timestamps, a right-side grid of 100px cells
+   with purple glitch blocks, lavender link bottom-left, spinner + "Application loading" bottom-right. */
+:root{
+  --bg:#141414;--line:#434343;--text:#E3E3E3;--dim:#6B6B6B;--sub:#B3B3B3;
+  --accent:#D1B8FF;--purple:#8A05FF;--pink:#FF3DF5;--lav:#E7DBFF;
+  --mono:"DM Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text)}
+body{font:16px/24px var(--mono);-webkit-font-smoothing:antialiased;overflow:hidden}
+.stage{position:relative;height:100%;min-height:520px;overflow:hidden}
+
+.brand{position:absolute;left:74px;top:62px;display:flex;align-items:center;gap:10px;font:600 24px/32px var(--sans);letter-spacing:-.01em;color:#fff}
+.brand .mark{width:24px;height:24px}
+
+.log{position:absolute;left:74px;top:144px;width:min(640px,calc(100% - 148px))}
+.log p{margin:0 0 20px;font-size:16px;line-height:24px;letter-spacing:.06em;text-transform:uppercase;color:var(--text);animation:in .2s steps(4) both}
+.log time{margin-right:12px;color:var(--dim)}
+@keyframes in{from{opacity:0}to{opacity:1}}
+
+.note{position:absolute;left:85px;top:250px;width:556px;padding:44px 28px;border-left:1px solid rgba(255,255,255,.08);border-right:1px solid rgba(255,255,255,.08);color:var(--sub);font:14px/22px var(--sans);opacity:0;animation:note 2.4s ease 1.6s forwards}
+.note p{margin:0 0 20px}.note p:last-child{margin:0}
+@keyframes note{to{opacity:.6}}
+
+.cta{position:absolute;left:74px;bottom:16px;color:var(--accent);text-decoration:none;font-size:16px;line-height:24px;letter-spacing:.06em;text-transform:uppercase}
+.cta:hover{color:var(--lav)}
+
+.status{position:absolute;right:76px;bottom:16px;display:flex;align-items:center;gap:14px;font-size:16px;line-height:24px;letter-spacing:.08em;text-transform:uppercase;color:#fff}
+.sp{width:20px;height:20px;fill:currentColor;color:var(--sub);animation:spin 1s linear infinite}
+.sp path:last-child{opacity:.35}
+.status.ready .sp{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Interactive grid: 100px cells anchored to the right edge, a stepped outline like Render's */
+.grid{--cell:100px;position:absolute;right:0;top:-10px;display:flex;flex-direction:column;align-items:flex-end}
+.row{display:flex;justify-content:flex-end}
+.cell{position:relative;flex:none;width:var(--cell);height:var(--cell);border:1px solid var(--line);margin:0 0 -1px -1px;overflow:hidden;cursor:crosshair;transition:background .15s}
+.cell:hover{background:rgba(138,5,255,.07)}
+.g{position:absolute;background:var(--purple);pointer-events:none;transition:opacity .2s steps(3)}
+.g.out{opacity:0}
+.g b{position:absolute;display:block}
+.g b.l{background:var(--lav)}
+.g b.p{background:var(--pink)}
+
+@media (max-width:900px){
+  .grid{--cell:56px;opacity:.7}
+  .note{display:none}
+  .brand,.log,.cta{left:24px}.status{right:24px}
+  .log{width:calc(100% - 48px)}
+}
+@media (max-width:560px){
+  .log p{font-size:13px;letter-spacing:.04em}
+  .cta,.status{font-size:13px}
+  .grid{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .sp,.log p{animation:none}
+  .note{animation:none;opacity:.6}
+}
