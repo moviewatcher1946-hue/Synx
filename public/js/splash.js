@@ -17,13 +17,16 @@
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
   var MIN_MS = 16000;
   var MAX_MS = 25000;
-  var CELL = 100;     // every painted block is one full square grid cell
+  // Cell size follows the window: about nine columns across the grid panel, within sane limits.
+  var COLS_ACROSS = 9;
+  var CELL_MIN = 60;
+  var CELL_MAX = 140;
   var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
   var HOLD_MS = 2600;
   // Grid from the reference screenshot: for each row, the first column that has a cell.
   // Every row runs to the right edge. Cells outside this shape never exist, so they never draw and never paint.
   var GRID_START = [5, 4, 6, 7, 6, 7, 6, 9];
-  var state = { cols: 0, rows: 0, lit: {}, last: null };
+  var state = { cell: 100, cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
   var minDone = false;
   var loaded = document.readyState === 'complete';
@@ -49,14 +52,17 @@
   // Draws each cell as its own box. Each edge is drawn once: top and left always, bottom and right only where nothing is drawn beyond.
   function drawGrid() {
     cellsEl.querySelectorAll('.sp-cell').forEach(function (n) { n.remove(); });
+    var cell = state.cell;
     for (var r = 0; r < GRID_START.length; r++) {
       for (var c = GRID_START[r]; c < state.cols; c++) {
         var el = document.createElement('div');
         el.className = 'sp-cell';
         if (!inGrid(c, r + 1)) el.classList.add('b');
         if (!inGrid(c + 1, r)) el.classList.add('r');
-        el.style.left = (c * CELL) + 'px';
-        el.style.top = (r * CELL) + 'px';
+        el.style.left = (c * cell) + 'px';
+        el.style.top = (r * cell) + 'px';
+        el.style.width = cell + 'px';
+        el.style.height = cell + 'px';
         cellsEl.appendChild(el);
       }
     }
@@ -64,8 +70,11 @@
 
   function build() {
     cellsEl.querySelectorAll('.sp-blk').forEach(function (n) { n.remove(); });
-    state.cols = Math.ceil(cellsEl.clientWidth / CELL);
-    state.rows = Math.ceil(cellsEl.clientHeight / CELL);
+    var w = cellsEl.clientWidth;
+    var h = cellsEl.clientHeight;
+    state.cell = Math.max(CELL_MIN, Math.min(CELL_MAX, Math.round(w / COLS_ACROSS)));
+    state.cols = Math.ceil(w / state.cell);
+    state.rows = Math.ceil(h / state.cell);
     state.lit = {};
     state.last = null;
     drawGrid();
@@ -76,16 +85,17 @@
     var x = clientX - rect.left;
     var y = clientY - rect.top;
     if (x < 0 || y < 0 || x > rect.width || y > rect.height) return null;
-    return { c: Math.floor(x / CELL), r: Math.floor(y / CELL) };
+    return { c: Math.floor(x / state.cell), r: Math.floor(y / state.cell) };
   }
 
   // Every block is a full square cell; only the inner texture varies.
   function fill(el, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
-    el.style.left = (c * CELL) + 'px';
-    el.style.top = (r * CELL) + 'px';
-    el.style.width = CELL + 'px';
-    el.style.height = CELL + 'px';
+    var cell = state.cell;
+    el.style.left = (c * cell) + 'px';
+    el.style.top = (r * cell) + 'px';
+    el.style.width = cell + 'px';
+    el.style.height = cell + 'px';
     var stripeRow = rnd() < 0.35 ? Math.floor(rnd() * 8) : -1;
     for (var i = 0; i < 8; i++) {
       for (var j = 0; j < 8; j++) {
