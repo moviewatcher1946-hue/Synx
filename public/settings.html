@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Settings · Synx</title>
+<link rel="stylesheet" href="/css/render.css">
+<link rel="stylesheet" href="/css/render-motion.css">
+</head>
+<body>
+<div class="app">
+  <div class="side">
+    <div class="brand"><span class="logo"><svg class="synx-mark" viewBox="0 0 2000 2000" role="img" aria-label="Synx logo"><path fill="currentColor" fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg></span>Synx</div>
+    <div class="sxhead">Navigate</div>
+    <nav>
+      <button type="button" data-go="/">Dashboard</button>
+      <button type="button" class="on" data-go="/settings.html">Settings</button>
+      <button type="button" data-go="/settings.html#help">Help</button>
+    </nav>
+    <div class="grow"></div>
+    <div class="legal"><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></div>
+  </div>
+  <main>
+    <header class="top"><h1>Settings</h1><p>Your account, connected drives and how Synx behaves.</p></header>
+
+    <section class="sec-block" id="account">
+      <h2>Account</h2>
+      <p class="sub2">You are signed in to Synx. Signing out only ends this browser session; your drives stay connected.</p>
+      <div class="actions-row">
+        <button class="btn" id="signOut" type="button">Sign out</button>
+      </div>
+      <p id="accountNote" class="pvnote" role="status"></p>
+    </section>
+
+    <section class="sec-block" id="drives">
+      <h2>Drives</h2>
+      <p class="sub2">Connect another Google account, or manage what Synx can access.</p>
+      <div class="actions-row">
+        <a class="btn go" href="/api/accounts/connect">Connect account</a>
+        <a class="btn" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Manage Google access</a>
+      </div>
+    </section>
+
+    <section class="sec-block" id="data">
+      <h2>Your data</h2>
+      <p class="sub2">Synx stores only your account details and sign-in information. File contents are never stored on the server.</p>
+      <div class="actions-row">
+        <a class="btn" href="mailto:recursor13@gmail.com?subject=Delete%20my%20Synx%20account%20details">Request deletion of account details</a>
+        <a class="btn ghost" href="/privacy.html">Privacy policy</a>
+      </div>
+    </section>
+
+    <section class="sec-block" id="help">
+      <h2>Help</h2>
+      <p class="sub2">Keyboard shortcuts</p>
+      <div class="ftab-wrap">
+        <table class="ftab">
+          <tbody>
+            <tr><td><kbd>/</kbd></td><td>Jump to search</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Close the top layer or clear the selection</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sub2">Downloads and playback go straight between your browser and Google Drive. Synx does not carry the file data.</p>
+    </section>
+  </main>
+</div>
+<script src="/js/settings.js" defer></script>
+</body>
+</html>
