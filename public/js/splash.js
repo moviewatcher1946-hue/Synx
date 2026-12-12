@@ -92,7 +92,43 @@
     return { c: Math.floor(x / state.cell), r: Math.floor(y / state.cell) };
   }
 
-  // The clipped cell holds the sliding fill. Each cell gets a denser texture: many pixel accents, lavender bars and stripes.
+  function add(parent, cls, left, top, width, height) {
+    var d = document.createElement('i');
+    d.className = cls;
+    d.style.left = left + '%';
+    d.style.top = top + '%';
+    if (width !== undefined) d.style.width = width + '%';
+    if (height !== undefined) d.style.height = height + '%';
+    parent.appendChild(d);
+  }
+
+  // Three fixed patterns, built from aligned stripes, bars and accents, never random noise.
+  var PATTERNS = [
+    // A: two lavender stripes across, cyan block top-left, pink blocks along the bottom.
+    function (inner) {
+      add(inner, 'sp-px l', 0, 22, 100);
+      add(inner, 'sp-px l', 0, 62, 100);
+      add(inner, 'sp-px a', 10, 6, 12.5, 12.5);
+      add(inner, 'sp-px b', 62, 87, 12.5, 12.5);
+      add(inner, 'sp-px b', 80, 87, 12.5, 12.5);
+    },
+    // B: lavender bar down the left third, cyan strip across the middle, pink accent at the bottom right.
+    function (inner) {
+      add(inner, 'sp-px c', 12, 12, 25, 76);
+      add(inner, 'sp-px a', 0, 48, 100, 8);
+      add(inner, 'sp-px b', 75, 80, 12.5, 12.5);
+    },
+    // C: lavender bar on the right, stepped cyan squares on the left, one stripe under the top.
+    function (inner) {
+      add(inner, 'sp-px c', 62, 0, 25, 100);
+      add(inner, 'sp-px a', 12.5, 12.5, 12.5, 12.5);
+      add(inner, 'sp-px a', 25, 37.5, 12.5, 12.5);
+      add(inner, 'sp-px a', 37.5, 62.5, 12.5, 12.5);
+      add(inner, 'sp-px l', 0, 30, 60);
+    }
+  ];
+
+  // The clipped cell holds the sliding fill; the pattern is picked per cell, so the layout repeats predictably.
   function fill(wrap, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
     var inner = document.createElement('div');
@@ -100,29 +136,7 @@
     // Small per-block delay so neighbouring blocks never move together.
     inner.style.transitionDelay = Math.round(rnd() * STAGGER_MS) + 'ms';
     wrap.appendChild(inner);
-    var stripeRows = [];
-    for (var s = 0; s < 3; s++) {
-      if (rnd() < 0.6) stripeRows.push(Math.floor(rnd() * 8));
-    }
-    for (var i = 0; i < 8; i++) {
-      for (var j = 0; j < 8; j++) {
-        var roll = rnd();
-        var kind = roll < 0.22 ? 'a' : roll < 0.3 ? 'b' : roll < 0.42 ? 'c' : '';
-        if (kind) {
-          var px = document.createElement('i');
-          px.className = 'sp-px ' + kind;
-          px.style.left = (j * 12.5) + '%';
-          px.style.top = (i * 12.5) + '%';
-          inner.appendChild(px);
-        }
-      }
-      if (stripeRows.indexOf(i) >= 0) {
-        var line = document.createElement('i');
-        line.className = 'sp-px l';
-        line.style.top = (i * 12.5 + 5) + '%';
-        inner.appendChild(line);
-      }
-    }
+    PATTERNS[Math.floor(rnd() * PATTERNS.length)](inner);
   }
 
   function paint(c, r, force) {
@@ -138,10 +152,11 @@
     var cell = state.cell;
     var el = document.createElement('div');
     el.className = 'sp-blk';
-    el.style.left = (c * cell) + 'px';
-    el.style.top = (r * cell) + 'px';
-    el.style.width = cell + 'px';
-    el.style.height = cell + 'px';
+    // Sit exactly inside the grid lines, so the block edges line up with the cell borders.
+    el.style.left = (c * cell + 1) + 'px';
+    el.style.top = (r * cell + 1) + 'px';
+    el.style.width = (cell - 1) + 'px';
+    el.style.height = (cell - 1) + 'px';
     fill(el, c, r);
     cellsEl.appendChild(el);
     el.offsetWidth;
