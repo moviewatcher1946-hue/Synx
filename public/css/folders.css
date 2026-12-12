@@ -1,0 +1,5 @@
+/* Folder grid: four cards across on desktop, three on laptops, two on phones.
+   Loaded after render.css so it overrides the auto-fill rule there. */
+.folders{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:1280px){.folders{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){.folders{grid-template-columns:repeat(2,minmax(0,1fr))}}
