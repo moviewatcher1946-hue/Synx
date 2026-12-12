@@ -1,0 +1,32 @@
+/* Render's deploy animations, measured from a live deploy on dashboard.render.com.
+   - spinner: 20px ring, `spin` 1s linear infinite, #f0f0f0
+   - running bar: #8a05ff, border #9b52fb, -45deg stripes rgba(255,255,255,.3) 4px/4px,
+     `timeline-bar-stripes` 1s linear infinite, shifting 11.3137px (8px period at 45deg)
+   - succeeded bar: #006d4c / #009e7a, check icon #1efe9d
+   - track: #ffffff0d, row entrance: `timeline-enter` .15s ease-out
+   - loading placeholders: Render's `pulse` (opacity .5 at 50%) */
+
+@keyframes timeline-bar-stripes{0%{background-position-x:0}100%{background-position-x:11.3137px}}
+@keyframes timeline-enter{0%{opacity:0;transform:translateY(2px)}100%{opacity:1;transform:translateY(0)}}
+@keyframes pulse{50%{opacity:.5}}
+
+/* Upload = the "deploy" of this app: spinner + striped timeline bar + percent, in a bordered row */
+.up{width:100%;max-width:560px;display:flex;flex-direction:column;align-items:stretch;gap:16px;margin-top:16px;padding:16px;border:var(--b);background:var(--main);text-align:left;transition:opacity .3s;animation:timeline-enter .15s ease-out}
+.up.out{opacity:0}
+.donut{position:static;width:100%;height:auto;display:flex;align-items:center;gap:16px}
+.donut svg.sp,.donut svg.ok{position:static;inset:auto;transform:none;flex:none;fill:currentColor;stroke:none}
+.donut svg.sp{width:20px;height:20px;color:var(--text);animation:spin 1s linear infinite}
+.donut svg.ok{display:none;width:24px;height:24px;color:#1EFE9D}
+.donut.done svg.sp{display:none}
+.donut.done svg.ok{display:block}
+.tbar{flex:1;height:8px;background:rgba(255,255,255,.05);overflow:hidden}
+.tbar i{display:block;height:100%;width:calc(var(--p,0)*1%);background-color:#8A05FF;background-image:repeating-linear-gradient(-45deg,rgba(255,255,255,.3) 0 4px,transparent 4px 8px);background-size:11.3137px 100%;background-repeat:repeat-x;border-right:.8px solid #9B52FB;animation:timeline-bar-stripes 1s linear infinite;transition:width .25s linear}
+.donut.z .tbar i{border-right:0}
+.donut.done .tbar i{background-color:#006D4C;background-image:none;border-right-color:#009E7A;animation:none}
+.donut b{position:static;min-width:40px;text-align:right;font-size:14px;line-height:20px;font-weight:400;color:var(--text);font-variant-numeric:tabular-nums}
+.up .stats{width:100%;border:0;background:none}
+.up .stats>div{flex:1;align-items:flex-start;padding:0 12px 0 0}
+.up .stats>div+div{border-left:0}
+
+/* Folder placeholders while accounts load */
+.folder.skel{min-height:112px;pointer-events:none;animation:pulse 2s cubic-bezier(.4,0,.6,1) infinite}
