@@ -1,8 +1,11 @@
 #splash{position:fixed;inset:0;z-index:9999;background:#141414;color:#e6e6e6;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:flex;flex-direction:column;padding:32px 40px;overflow:hidden;transition:opacity .45s ease}
 #splash.gone{opacity:0;pointer-events:none}
 .sp-cells{position:absolute;top:0;right:0;width:52%;height:100%;pointer-events:none;background-image:linear-gradient(#2c2c2c 1px,transparent 1px),linear-gradient(90deg,#2c2c2c 1px,transparent 1px);background-size:100px 100px}
-.sp-blk{position:absolute;display:block;background:#7c4dff;opacity:0;transition:opacity .45s ease}
+.sp-blk{position:absolute;display:block;background:#7c4dff;opacity:0;transition:opacity .35s ease}
 .sp-blk.on{opacity:1}
+.sp-blk.s{background:repeating-linear-gradient(0deg,#7c4dff 0 3px,#d7c9ff 3px 4px)}
+.sp-blk.d{background:radial-gradient(#d7c9ff 1.5px,#7c4dff 2px) 0 0/6px 6px}
+.sp-blk.c{background:repeating-conic-gradient(#2de2c4 0 25%,#7c4dff 0 50%) 0 0/8px 8px}
 .sp-art{position:absolute;left:8%;top:50%;transform:translateY(-50%);font-family:Inter,system-ui,sans-serif;font-weight:800;font-size:clamp(56px,9vw,120px);line-height:.9;letter-spacing:.02em;color:transparent;-webkit-text-stroke:1px #3a3a3a;opacity:0;transition:opacity .6s ease;pointer-events:none}
 .sp-art.on{opacity:1}
 .sp-top{display:flex;align-items:center;position:relative}
