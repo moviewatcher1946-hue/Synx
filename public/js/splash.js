@@ -25,8 +25,11 @@
   // Reference cell size: 84 px in a 1568 px wide window, so a cell is 84 / 1568 = 5.36% of the window width.
   var CELL_W_RATIO = 84 / 1568;
   var KEEP = 0.85;
-  var HOLD_MS = 3400;
-  var STAGGER_MS = 260;
+  // Hold time: a base of 2.4s plus a random 0 to 2.4s per block, so the grid does not pulse in sync.
+  var HOLD_BASE_MS = 2400;
+  var HOLD_RANDOM_MS = 2400;
+  // Slide-in delay: a random 0 to 600 ms per block, so blocks do not appear in the cursor's order.
+  var STAGGER_MS = 600;
   var BANNER = [
     '||                                               ||',
     '||   █   █ █████ █      ████  ███  █   █ █████   ||',
@@ -52,15 +55,10 @@
   // 'l' lavender band (full-width row), 'L' lavender block, 'g' green, 'k' pink, 'w' pale checker.
   // These are approximations read from the screenshot, not exact pixel copies.
   var DESIGNS = [
-    // 1. Lavender bands: thin and thick pale bars, sometimes a pink line.
     ['........', 'llllllll', '........', 'lll.....', '........', 'llllllll', '........', 'kkk.....'],
-    // 2. Lavender blocks: large pale squares with a checker-like bottom row.
     ['........', 'LLLL....', 'LLLL....', 'LLLL....', '........', '........', 'w.w.w.w.', '.w.w.w.w'],
-    // 3. Pink square with pale bumps along the bottom.
     ['........', '..kk....', '..kk....', '........', '........', 'w.w.w.w.', '.w.w.w.w', 'w.w.w.w.'],
-    // 4. Green chevrons: green V and zigzag shapes.
     ['........', '........', 'gg.gg.gg', '.g.gg.g.', '..g..g..', '........', 'gg.gg.gg', '..g..g..'],
-    // 5. Pale checker: small pale squares, mostly on the right edge.
     ['.......w', '......w.', '.......w', '......w.', '.......w', '......w.', '.......w', '......w.']
   ];
   var faded = false;
@@ -135,14 +133,14 @@
     return { c: c, r: r };
   }
 
-  // Each block draws one of the five designs. The design is fixed by position, so a cell always looks the same.
-  function fill(wrap, c, r) {
-    var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
+  // Each block gets a design from a scrambled per-cell choice, so the same arrangement does not repeat across the grid.
+  function fill(wrap, c, r, rnd) {
     var inner = document.createElement('div');
     inner.className = 'sp-fill';
     inner.style.transitionDelay = Math.round(rnd() * STAGGER_MS) + 'ms';
     wrap.appendChild(inner);
-    var design = DESIGNS[(c * 3 + r * 2) % DESIGNS.length];
+    var pick = rng((c + 1) * 2246822519 ^ (r + 1) * 3266489917)();
+    var design = DESIGNS[Math.floor(pick * DESIGNS.length)];
     for (var i = 0; i < 8; i++) {
       for (var j = 0; j < 8; j++) {
         var ch = design[i].charAt(j);
@@ -174,11 +172,12 @@
     var el = document.createElement('div');
     el.className = 'sp-blk';
     place(el, c, r);
-    fill(el, c, r);
+    var rnd = rng(Date.now() ^ ((c + 1) * 73856093) ^ ((r + 1) * 19349663));
+    fill(el, c, r, rnd);
     cellsEl.appendChild(el);
     el.offsetWidth;
     el.classList.add('on');
-    var hold = HOLD_MS + ((c * 13 + r * 7) % 9) * 160;
+    var hold = HOLD_BASE_MS + rnd() * HOLD_RANDOM_MS;
     setTimeout(function () {
       el.classList.remove('on');
       setTimeout(function () { el.remove(); delete state.lit[key]; }, 700);
