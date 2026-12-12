@@ -17,6 +17,8 @@
   // Timing from the reference frames: the 10.5s frame already shows lines 1-5,
   // so line 1 ~0.3s and line 5 is in place by ~10s. Lines 6-7 are estimates.
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
+  // The welcome banner now appears after the last startup line, so it never runs at the same time as "Service waking up".
+  var BANNER_AT = 13000;
   var MIN_MS = 18000;
   var MAX_MS = 28000;
   // The reference grid is 8 columns across, anchored to the right edge of the panel.
@@ -26,8 +28,6 @@
   var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
   var HOLD_MS = 3400; // how long a painted block stays before it slides out
   var STAGGER_MS = 260; // each block starts a little apart from its neighbours, so they never move in sync
-  // Welcome banner, shown in the log column after the second line.
-  var BANNER_AFTER = 1;
   var BANNER = [
     '||                                               ||',
     '||   █   █ █████ █      ████  ███  █   █ █████   ||',
@@ -43,7 +43,6 @@
     '||     █    ███      █████   █   █   █ █   █     ||',
     '||                                               ||'
   ];
-  var CELL = 100;
   var state = { cell: 100, ox: 0, oy: 0, cols: 0, rows: 0, lit: {}, last: null };
   // Grid from the reference screenshot, measured from its leftmost column (column 0).
   // For each row, the column where its first cell starts. Every row runs to the right edge.
@@ -128,7 +127,8 @@
     return { c: c, r: r };
   }
 
-  // The clipped cell holds the sliding fill. Each cell gets a denser texture: many pixel accents, lavender bars and stripes.
+  // Texture of one block, matching the reference: a solid purple field with horizontal lavender bands
+  // (thin and thick, at different heights) and clusters of green and pink pixels on a 12.5% grid.
   function fill(wrap, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
     var inner = document.createElement('div');
@@ -136,14 +136,20 @@
     // Small per-block delay so neighbouring blocks never move together.
     inner.style.transitionDelay = Math.round(rnd() * STAGGER_MS) + 'ms';
     wrap.appendChild(inner);
-    var stripeRows = [];
-    for (var s = 0; s < 3; s++) {
-      if (rnd() < 0.6) stripeRows.push(Math.floor(rnd() * 8));
+    // Horizontal bands: 3 to 6 per block, each 2% or 6% of the block tall.
+    var bands = 3 + Math.floor(rnd() * 4);
+    for (var b = 0; b < bands; b++) {
+      var band = document.createElement('i');
+      band.className = 'sp-px l';
+      band.style.top = Math.floor(rnd() * 94) + '%';
+      band.style.height = (rnd() < 0.5 ? 2 : 6) + '%';
+      inner.appendChild(band);
     }
+    // Pixel clusters: green (a), pink (b) and pale lavender (c), placed on the 8x8 grid.
     for (var i = 0; i < 8; i++) {
       for (var j = 0; j < 8; j++) {
         var roll = rnd();
-        var kind = roll < 0.22 ? 'a' : roll < 0.3 ? 'b' : roll < 0.42 ? 'c' : '';
+        var kind = roll < 0.12 ? 'a' : roll < 0.18 ? 'b' : roll < 0.26 ? 'c' : '';
         if (kind) {
           var px = document.createElement('i');
           px.className = 'sp-px ' + kind;
@@ -151,12 +157,6 @@
           px.style.top = (i * 12.5) + '%';
           inner.appendChild(px);
         }
-      }
-      if (stripeRows.indexOf(i) >= 0) {
-        var line = document.createElement('i');
-        line.className = 'sp-px l';
-        line.style.top = (i * 12.5 + 5) + '%';
-        inner.appendChild(line);
       }
     }
   }
@@ -217,13 +217,14 @@
     var line = document.createElement('div');
     line.innerHTML = '<span class="t">' + stamp() + '</span>' + STEPS[k];
     logEl.appendChild(line);
-    if (k === BANNER_AFTER) {
-      var pre = document.createElement('pre');
-      pre.setAttribute('aria-hidden', 'true');
-      pre.style.cssText = 'margin:18px 0 22px;white-space:pre;font-family:"Courier New",Courier,monospace;font-size:clamp(9px,1.9vw,17px);line-height:1.15;color:#8a8a8a;text-shadow:0 0 4px rgba(180,180,180,0.35);animation:sp-in .6s ease both;';
-      pre.textContent = BANNER.join('\n');
-      logEl.appendChild(pre);
-    }
+  }
+
+  function showBanner() {
+    var pre = document.createElement('pre');
+    pre.setAttribute('aria-hidden', 'true');
+    pre.style.cssText = 'margin:18px 0 22px;white-space:pre;font-family:"Courier New",Courier,monospace;font-size:clamp(9px,1.9vw,17px);line-height:1.15;color:#8a8a8a;text-shadow:0 0 4px rgba(180,180,180,0.35);animation:sp-in .6s ease both;';
+    pre.textContent = BANNER.join('\n');
+    logEl.appendChild(pre);
   }
 
   function fade() {
@@ -244,6 +245,7 @@
   STEPS.forEach(function (_, i) {
     setTimeout(function () { showStep(i); }, STEP_AT[i]);
   });
+  setTimeout(showBanner, BANNER_AT);
   setTimeout(function () { minDone = true; maybeFade(); }, MIN_MS);
   if (!loaded) window.addEventListener('load', function () { loaded = true; maybeFade(); });
   setTimeout(fade, MAX_MS);
