@@ -1,41 +1,41 @@
-/* Synx dashboard top bar and status strip. Uses Synx's own colours and fonts from the render.css variables. */
+/* Synx dashboard top bar and status row. Uses Synx's own colours and fonts from the render.css variables.
+   Every item sits in its own cell, with a hairline divider between cells, like the reference layout. */
 
-/* Top bar: logo cell | workspace chip | breadcrumb ... actions | help | avatar */
+/* Top bar */
 .sxbar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:stretch;height:56px;margin:-48px -48px 0;background:var(--side);border-bottom:var(--b)}
 .sxbar-l,.sxbar-r{display:flex;align-items:stretch;min-width:0}
 .sxlogo{width:56px;display:grid;place-items:center;color:var(--white);border-right:var(--b);flex:none}
 .sxlogo svg{width:22px;height:22px;fill:currentColor}
-.sxws{display:flex;align-items:center;gap:8px;padding:0 16px;border-right:var(--b);color:var(--white);font-size:14px;font-weight:500;white-space:nowrap;cursor:pointer;background:none;border-top:0;border-bottom:0;border-left:0}
+.sxws{display:flex;align-items:center;gap:8px;padding:0 16px;border:0;border-right:var(--b);background:none;color:var(--white);font-size:14px;font-weight:500;white-space:nowrap;cursor:pointer}
 .sxws:hover{background:var(--card2)}
 .sxws svg{width:14px;height:14px;fill:var(--muted)}
 .sxav{width:24px;height:24px;border-radius:9999px;display:grid;place-items:center;font-size:12px;font-weight:600;color:#0D0D0D;background:var(--ok);flex:none}
-.sxav.me{background:var(--accent)}
-.sxcrumbs{display:flex;align-items:center;gap:10px;padding:0 16px;color:var(--muted);font-size:14px;white-space:nowrap}
+.sxav.me{background:var(--accent);margin:0 16px}
+.sxcrumbs{display:flex;align-items:center;gap:10px;padding:0 16px;border-right:var(--b);color:var(--muted);font-size:14px;white-space:nowrap}
 .sxcrumbs svg{width:16px;height:16px;fill:var(--muted)}
 .sxcrumbs .sep{color:var(--line)}
 .sxcrumbs b{font-weight:400;color:var(--sub)}
 
-.sxbar-r{align-items:center;gap:8px;padding-right:12px}
-.sxbtn{display:inline-flex;align-items:center;gap:8px;height:32px;padding:6px 12px;background:transparent;border:var(--b);color:var(--btn);font-size:14px;line-height:20px;text-decoration:none;white-space:nowrap;cursor:pointer}
+.sxbar-r{align-items:stretch}
+.sxbtn{display:inline-flex;align-items:center;gap:8px;height:100%;padding:0 16px;background:transparent;border:0;border-left:var(--b);color:var(--btn);font-size:14px;line-height:20px;text-decoration:none;white-space:nowrap;cursor:pointer}
 .sxbtn:hover{background:var(--card2);color:var(--white)}
-.sxbtn.go{background:var(--white);border-color:var(--white);color:#000}
-.sxbtn.go:hover{background:#E6E6E6;color:#000}
 .sxbtn svg{width:14px;height:14px;fill:currentColor}
 .sxbtn kbd{font:12px/16px var(--mono);color:var(--muted);border:var(--b);padding:0 5px}
-.sxicon{width:32px;height:32px;display:grid;place-items:center;background:none;border:0;color:var(--btn);font-size:14px;cursor:pointer}
+.sxbtn.go{color:var(--white)}
+.sxicon{width:56px;height:100%;display:grid;place-items:center;background:none;border:0;border-left:var(--b);color:var(--btn);font-size:14px;cursor:pointer}
 .sxicon:hover{color:var(--white);background:var(--card2)}
-.sxicon svg{width:16px;height:16px;fill:currentColor}
+.sxbar-r>.sxav.me{border-left:var(--b);margin:0;width:auto;height:auto;align-self:center;padding:0 0;margin-left:16px;margin-right:16px}
 
-/* Status strip under the top bar */
-.sxstrip{display:flex;align-items:center;gap:24px;height:40px;margin:0 -48px 32px;padding:0 24px;background:var(--main);border-bottom:var(--b);font-size:13px;color:var(--muted);overflow-x:auto}
-.sxbadge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;background:#0f2a1f;color:var(--ok);font-size:12px;font-weight:500;white-space:nowrap}
+/* Status row under the top bar: one cell per item, dividers between them */
+.sxstrip{display:flex;align-items:stretch;height:44px;margin:0 -48px 32px;background:var(--main);border-bottom:var(--b);font-size:13px;color:var(--muted);overflow-x:auto}
+.sxstrip>*{display:flex;align-items:center;gap:8px;padding:0 20px;border-right:var(--b);white-space:nowrap}
+.sxbadge{gap:6px;background:#0f2a1f;color:var(--ok);font-size:12px;font-weight:500}
 .sxbadge::before{content:"";width:6px;height:6px;background:var(--ok)}
 .sxbadge.demo{background:var(--purple);color:var(--accent2)}
 .sxbadge.demo::before{background:var(--accent2)}
-.sxitem{display:flex;gap:8px;align-items:baseline;white-space:nowrap}
-.sxk{color:var(--muted)}
 .sxitem b{color:var(--white);font-weight:500;font-variant-numeric:tabular-nums}
-.sxright{margin-left:auto}
+.sxk{color:var(--muted)}
+.sxright{margin-left:auto;border-right:0;border-left:var(--b)}
 
 /* Sidebar section labels */
 .sxhead{font:500 12px/16px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 10px 6px}
@@ -44,7 +44,8 @@
   .sxbar{position:static;margin:-16px -12px 0;height:52px}
   .sxcrumbs,.sxws b,.sxws .sxwsname{display:none}
   .sxbtn kbd,.sxbtn.hide-sm{display:none}
-  .sxstrip{margin:0 -12px 16px;padding:0 12px;gap:16px}
+  .sxstrip{margin:0 -12px 16px}
+  .sxstrip>*{padding:0 12px}
 }
 
 /* Upload popup (Files / Folder): hidden until uploader.js adds the open class next to the button. */
