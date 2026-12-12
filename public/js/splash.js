@@ -20,8 +20,8 @@
   var MIN_MS = 16000;
   var MAX_MS = 25000;
   var CELL = 100;
-  var KEEP = 0.6;     // fraction of cells the pointer paints, so painted cells stay scattered
-  var HOLD_MS = 2200;
+  var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
+  var HOLD_MS = 2600;
   var state = { cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
   var minDone = false;
@@ -57,7 +57,7 @@
     return { c: Math.floor(x / CELL), r: Math.floor(y / CELL) };
   }
 
-  // Each painted cell is only partly covered (full, half, or a strip) and has its own texture.
+  // Each painted cell is partly covered (full, half, or a strip) and has its own texture.
   function fill(el, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
     var mode = Math.floor(rnd() * 6);
@@ -93,12 +93,14 @@
     }
   }
 
-  function paint(c, r) {
+  function paint(c, r, force) {
     if (c < 0 || r < 0 || c >= state.cols || r >= state.rows) return;
     var key = c + ':' + r;
     if (state.lit[key]) return;
-    var keepRoll = rng((c + 7) * 2654435761 ^ (r + 3) * 40503)();
-    if (keepRoll > KEEP) return;
+    if (!force) {
+      var keepRoll = rng((c + 7) * 2654435761 ^ (r + 3) * 40503)();
+      if (keepRoll > KEEP) return;
+    }
     state.lit[key] = true;
     var el = document.createElement('div');
     el.className = 'sp-blk';
@@ -113,14 +115,32 @@
     }, hold);
   }
 
+  // Moving between cells paints the cells of a stair step, so the painted shape stays connected.
+  function trail(p) {
+    var last = state.last;
+    paint(p.c, p.r, true);
+    if (last && (last.c !== p.c || last.r !== p.r)) {
+      var dc = p.c - last.c;
+      var dr = p.r - last.r;
+      var steps = Math.max(Math.abs(dc), Math.abs(dr));
+      for (var i = 1; i < steps; i++) {
+        var t = i / steps;
+        paint(Math.round(last.c + dc * t), Math.round(last.r + dr * t), false);
+      }
+      if (dc !== 0 && dr !== 0) {
+        paint(p.c, last.r, false);
+      }
+    }
+    state.last = p;
+  }
+
   function onPointer(e) {
     if (faded) return;
     var p = cellAt(e.clientX, e.clientY);
     if (!p) { state.last = null; return; }
     if (!state.last || state.last.c !== p.c || state.last.r !== p.r) {
-      paint(p.c, p.r);
+      trail(p);
     }
-    state.last = p;
   }
 
   function showStep(k) {
