@@ -1,0 +1,18 @@
+/* Synx top bar: its own design, using Synx's colours and fonts from render.css variables. */
+.sxbar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:16px;height:56px;margin:-48px -48px 32px;padding:0 24px;background:var(--side);border-bottom:var(--b)}
+.sxbar-l{display:flex;align-items:center;gap:12px;min-width:0;color:var(--white);font-size:16px;font-weight:600}
+.sxbar-l .logo{width:22px;height:22px;display:grid;place-items:center;color:var(--white)}
+.sxbar-l .logo svg{width:20px;height:20px;fill:currentColor}
+.sxcrumb{color:var(--muted);font-weight:400;font-size:14px;white-space:nowrap}
+.sxbar-r{display:flex;align-items:center;gap:8px}
+.sxbtn{display:inline-flex;align-items:center;gap:8px;height:32px;padding:6px 12px;background:transparent;border:var(--b);color:var(--btn);font-size:14px;line-height:20px;text-decoration:none;white-space:nowrap;cursor:pointer}
+.sxbtn:hover{background:var(--card2);color:var(--white)}
+.sxbtn.go{background:var(--white);border-color:var(--white);color:#000}
+.sxbtn.go:hover{background:#E6E6E6;color:#000}
+.sxbtn kbd{font:12px/16px var(--mono);color:var(--muted);border:var(--b);padding:0 5px}
+@media (max-width:900px){
+  .sxbar{position:static;margin:-16px -12px 16px;padding:0 12px;height:52px}
+  .sxcrumb{display:none}
+  .sxbtn kbd{display:none}
+  .sxbtn.hide-sm{display:none}
+}
