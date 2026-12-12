@@ -1,7 +1,8 @@
 #splash{position:fixed;inset:0;z-index:9999;background:#141414;color:#e6e6e6;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:flex;flex-direction:column;padding:32px 40px;overflow:hidden;transition:opacity .45s ease}
 #splash.gone{opacity:0;pointer-events:none}
-/* Grid sits on the right, from the reference left edge (about 57% across) to the screen edge, and stops above the bottom bar. */
-.sp-cells{position:absolute;top:0;right:0;bottom:96px;width:43%;pointer-events:none;overflow:hidden}
+/* Grid sits on the right, from the reference left edge (about 57% across) to the screen edge, and stops above the bottom bar.
+   overflow is visible on purpose: hidden clipped the last row of the grid. */
+.sp-cells{position:absolute;top:0;right:0;bottom:96px;width:43%;pointer-events:none;overflow:visible}
 /* Grid is drawn per cell, with some edges missing, like the reference. */
 .sp-cell{position:absolute;box-sizing:border-box;border-top:1px solid #3c3c3c;border-left:1px solid #3c3c3c;pointer-events:none}
 .sp-cell.b{border-bottom:1px solid #3c3c3c}
