@@ -12,15 +12,14 @@
     'ENVIRONMENT VARIABLES INJECTED ...',
     'FINALIZING STARTUP ...'
   ];
-  // Timing measured from the reference video: line 1 ~0.3s, line 2 ~3s; rest spaced evenly.
-  var STEP_AT = [300, 3000, 3900, 4800, 5700, 6600, 7500];
-  var ART_AT = 4200;
-  var MIN_MS = 8500;
-  var MAX_MS = 15000;
-  var GRID = 100;   // visible grid spacing
-  var TILE = 25;    // painted tile size (a quarter of a grid cell)
-  var HOLD_MS = 1800; // how long a painted tile stays before it clears
-  var TEXTURES = ['', 's', 'd', 'c'];
+  // Timing measured from the reference frames: line 1 ~0.3s, line 2 ~3s, line 3 ~6s, line 4 ~9s, line 5 ~12s.
+  var STEP_AT = [300, 3000, 6000, 9000, 12000, 13500, 15000];
+  var BOX_AFTER = 1;          // box appears under the second log line
+  var BOX_TEXT = 'SYNX';      // replace with your text
+  var MIN_MS = 16000;
+  var MAX_MS = 25000;
+  var CELL = 100;             // one grid cell = one painted block
+  var HOLD_MS = 2200;         // how long a painted block stays before clearing
   var state = { cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
   var minDone = false;
@@ -32,10 +31,18 @@
     return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
   }
 
+  function rng(seed) {
+    var s = seed >>> 0;
+    return function () {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
   function build() {
     cellsEl.querySelectorAll('.sp-blk').forEach(function (n) { n.remove(); });
-    state.cols = Math.ceil(cellsEl.clientWidth / TILE);
-    state.rows = Math.ceil(cellsEl.clientHeight / TILE);
+    state.cols = Math.ceil(cellsEl.clientWidth / CELL);
+    state.rows = Math.ceil(cellsEl.clientHeight / CELL);
     state.lit = {};
     state.last = null;
   }
@@ -45,7 +52,31 @@
     var x = clientX - rect.left;
     var y = clientY - rect.top;
     if (x < 0 || y < 0 || x > rect.width || y > rect.height) return null;
-    return { c: Math.floor(x / TILE), r: Math.floor(y / TILE) };
+    return { c: Math.floor(x / CELL), r: Math.floor(y / CELL) };
+  }
+
+  function texture(el, c, r) {
+    var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
+    var stripeRow = rnd() < 0.35 ? Math.floor(rnd() * 8) : -1;
+    for (var i = 0; i < 8; i++) {
+      for (var j = 0; j < 8; j++) {
+        var roll = rnd();
+        var kind = roll < 0.1 ? 'a' : roll < 0.14 ? 'b' : roll < 0.2 ? 'c' : '';
+        if (kind) {
+          var px = document.createElement('i');
+          px.className = 'sp-px ' + kind;
+          px.style.left = (j * 12.5) + '%';
+          px.style.top = (i * 12.5) + '%';
+          el.appendChild(px);
+        }
+      }
+      if (i === stripeRow) {
+        var line = document.createElement('i');
+        line.className = 'sp-px l';
+        line.style.top = (i * 12.5 + 5) + '%';
+        el.appendChild(line);
+      }
+    }
   }
 
   function paint(c, r) {
@@ -53,17 +84,15 @@
     var key = c + ':' + r;
     if (state.lit[key]) return;
     state.lit[key] = true;
-    var el = document.createElement('i');
-    var tex = TEXTURES[(c * 31 + r * 17) % TEXTURES.length];
-    el.className = 'sp-blk' + (tex ? ' ' + tex : '');
-    el.style.left = (c * TILE) + 'px';
-    el.style.top = (r * TILE) + 'px';
-    el.style.width = (TILE - 1) + 'px';
-    el.style.height = (TILE - 1) + 'px';
+    var el = document.createElement('div');
+    el.className = 'sp-blk';
+    el.style.left = (c * CELL) + 'px';
+    el.style.top = (r * CELL) + 'px';
+    texture(el, c, r);
     cellsEl.appendChild(el);
     el.offsetWidth;
     el.classList.add('on');
-    var hold = HOLD_MS + ((c * 13 + r * 7) % 9) * 100;
+    var hold = HOLD_MS + ((c * 13 + r * 7) % 9) * 120;
     setTimeout(function () {
       el.classList.remove('on');
       setTimeout(function () { el.remove(); delete state.lit[key]; }, 400);
@@ -96,16 +125,13 @@
     var line = document.createElement('div');
     line.innerHTML = '<span class="t">' + stamp() + '</span>' + STEPS[k];
     logEl.appendChild(line);
-  }
-
-  function showArt() {
-    var art = document.createElement('div');
-    art.className = 'sp-art';
-    art.setAttribute('aria-hidden', 'true');
-    art.textContent = 'SYNX';
-    splash.appendChild(art);
-    art.offsetWidth;
-    art.classList.add('on');
+    if (k === BOX_AFTER) {
+      var box = document.createElement('div');
+      box.className = 'sp-box';
+      box.setAttribute('aria-hidden', 'true');
+      box.textContent = BOX_TEXT;
+      logEl.appendChild(box);
+    }
   }
 
   function fade() {
@@ -126,7 +152,6 @@
   STEPS.forEach(function (_, i) {
     setTimeout(function () { showStep(i); }, STEP_AT[i]);
   });
-  setTimeout(showArt, ART_AT);
   setTimeout(function () { minDone = true; maybeFade(); }, MIN_MS);
   if (!loaded) window.addEventListener('load', function () { loaded = true; maybeFade(); });
   setTimeout(fade, MAX_MS);
