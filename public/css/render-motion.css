@@ -18,6 +18,18 @@
 .btn>*:not(.ripple),.tab>*:not(.ripple){position:relative;z-index:1}
 @media (prefers-reduced-motion:reduce){.ripple{display:none}}
 
+/* File table: fixed column widths, so a long name cannot push the Owner column out of line. */
+.ftab{table-layout:fixed;min-width:0}
+.ftab th:nth-child(1),.ftab td:nth-child(1){width:auto}
+.ftab th:nth-child(2),.ftab td:nth-child(2){width:24%}
+.ftab th:nth-child(3),.ftab td:nth-child(3){width:16%}
+.ftab th:nth-child(4),.ftab td:nth-child(4){width:12%;text-align:right}
+.ftab td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftab-wrap{overflow-x:hidden}
+.tc-name{min-width:0;overflow:hidden}
+.tc-fn{display:block;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-pick,.tc-name .ic{flex:none}
+
 /* Upload = the "deploy" of this app: spinner + striped timeline bar + percent, in a bordered row */
 .up{width:100%;max-width:560px;display:flex;flex-direction:column;align-items:stretch;gap:16px;margin-top:16px;padding:16px;border:var(--b);background:var(--main);text-align:left;transition:opacity .3s;animation:timeline-enter .15s ease-out}
 .up.out{opacity:0}
