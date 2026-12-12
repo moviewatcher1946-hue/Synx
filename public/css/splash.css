@@ -6,7 +6,7 @@
 .sp-blk.s{background:repeating-linear-gradient(0deg,#7c4dff 0 3px,#d7c9ff 3px 4px)}
 .sp-blk.d{background:radial-gradient(#d7c9ff 1.5px,#7c4dff 2px) 0 0/6px 6px}
 .sp-blk.c{background:repeating-conic-gradient(#2de2c4 0 25%,#7c4dff 0 50%) 0 0/8px 8px}
-.sp-art{position:absolute;left:8%;top:50%;transform:translateY(-50%);font-family:Inter,system-ui,sans-serif;font-weight:800;font-size:clamp(56px,9vw,120px);line-height:.9;letter-spacing:.02em;color:transparent;-webkit-text-stroke:1px #3a3a3a;opacity:0;transition:opacity .6s ease;pointer-events:none}
+.sp-art{position:absolute;left:8%;top:50%;transform:translateY(-50%);font-family:Inter,system-ui,sans-serif;font-weight:900;text-transform:uppercase;font-size:clamp(56px,9vw,120px);line-height:.95;letter-spacing:.01em;white-space:pre-line;color:transparent;background-image:radial-gradient(#4a4a4a 1.3px,transparent 1.8px);background-size:7px 7px;-webkit-background-clip:text;background-clip:text;opacity:0;transition:opacity .6s ease;pointer-events:none}
 .sp-art.on{opacity:1}
 .sp-top{display:flex;align-items:center;position:relative}
 .sp-brand{display:flex;align-items:center;gap:10px;font-family:Inter,system-ui,sans-serif;font-weight:600;font-size:22px;color:#fff}
