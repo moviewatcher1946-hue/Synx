@@ -64,9 +64,10 @@ addEventListener("keydown",e=>{
  }
 });
 
-// Continuous updates: refresh the dashboard every 30 seconds while the tab is open and visible.
+// Continuous updates: refresh the dashboard every 5 minutes while the tab is open and visible.
+// Each refresh re-downloads the full file list for every drive, so this is kept infrequent to save bandwidth.
 // Skipped while you are renaming a drive, so the rename box is not wiped out.
-const REFRESH_MS=30000;
+const REFRESH_MS=300000;
 let refreshing=false;
 async function refreshLive(){
  if(refreshing||document.visibilityState!=="visible"||state.demo||state.renaming)return;
