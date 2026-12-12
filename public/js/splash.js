@@ -133,17 +133,21 @@
     return { c: c, r: r };
   }
 
-  // Each block gets a design from a scrambled per-cell choice, so the same arrangement does not repeat across the grid.
+  // Each block picks one of the five designs at random, then may be mirrored left-right and/or flipped top-bottom.
+  // That gives 20 variations from the same five designs, and each block picks them fresh every time it appears.
   function fill(wrap, c, r, rnd) {
     var inner = document.createElement('div');
     inner.className = 'sp-fill';
     inner.style.transitionDelay = Math.round(rnd() * STAGGER_MS) + 'ms';
     wrap.appendChild(inner);
-    var pick = rng((c + 1) * 2246822519 ^ (r + 1) * 3266489917)();
-    var design = DESIGNS[Math.floor(pick * DESIGNS.length)];
+    var design = DESIGNS[Math.floor(rnd() * DESIGNS.length)];
+    var flipH = rnd() < 0.5;
+    var flipV = rnd() < 0.5;
     for (var i = 0; i < 8; i++) {
+      var srcRow = flipV ? 7 - i : i;
       for (var j = 0; j < 8; j++) {
-        var ch = design[i].charAt(j);
+        var srcCol = flipH ? 7 - j : j;
+        var ch = design[srcRow].charAt(srcCol);
         if (ch === '.' || ch === 'p') continue;
         var px = document.createElement('i');
         var cls = ch === 'g' ? 'a' : ch === 'k' ? 'b' : ch === 'l' ? 'l' : 'c';
