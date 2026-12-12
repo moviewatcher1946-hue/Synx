@@ -1,10 +1,4 @@
 (function () {
-  // Fail-safe: whatever happens below, the splash is removed after 9 seconds so the dashboard can never be hidden behind it.
-  setTimeout(function () {
-    var s = document.getElementById('splash');
-    if (s) s.remove();
-  }, 9000);
-
   var splash = document.getElementById('splash');
   if (!splash) return;
   var cellsEl = document.getElementById('spCells');
