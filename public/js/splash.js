@@ -17,10 +17,8 @@
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
   var MIN_MS = 18000;
   var MAX_MS = 28000;
-  // The reference grid is 8 columns across, from its left edge to the screen edge.
+  // The reference grid is 8 columns across and 8 rows down, from its left edge to the screen edge.
   var COLS_ACROSS = 8;
-  var CELL_MIN = 60;
-  var CELL_MAX = 140;
   var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
   var HOLD_MS = 3400; // how long a painted block stays before it slides out
   var STAGGER_MS = 260; // each block starts a little apart from its neighbours, so they never move in sync
@@ -28,6 +26,7 @@
   // For each row, the column where its first cell starts. Every row runs to the right edge.
   // Cells outside this shape never exist, so they never draw and never paint.
   var GRID_START = [1, 0, 2, 2, 2, 3, 2, 5];
+  var ROWS_ACROSS = GRID_START.length;
   var state = { cell: 100, cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
   var minDone = false;
@@ -74,9 +73,10 @@
     cellsEl.querySelectorAll('.sp-blk').forEach(function (n) { n.remove(); });
     var w = cellsEl.clientWidth;
     var h = cellsEl.clientHeight;
-    state.cell = Math.max(CELL_MIN, Math.min(CELL_MAX, Math.round(w / COLS_ACROSS)));
+    // Pick the cell size so all 8 columns and all 8 rows fit inside the panel, so nothing is cut off.
+    state.cell = Math.max(1, Math.floor(Math.min(w / COLS_ACROSS, h / ROWS_ACROSS)));
     state.cols = COLS_ACROSS;
-    state.rows = Math.ceil(h / state.cell);
+    state.rows = ROWS_ACROSS;
     state.lit = {};
     state.last = null;
     drawGrid();
