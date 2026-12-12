@@ -1,8 +1,9 @@
 #splash{position:fixed;inset:0;z-index:9999;background:#141414;color:#e6e6e6;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;display:flex;flex-direction:column;padding:32px 40px;overflow:hidden;transition:opacity .45s ease}
 #splash.gone{opacity:0;pointer-events:none}
 .sp-cells{position:absolute;top:0;right:0;width:52%;height:100%;pointer-events:none;background-image:linear-gradient(#2c2c2c 1px,transparent 1px),linear-gradient(90deg,#2c2c2c 1px,transparent 1px);background-size:100px 100px}
-.sp-blk{position:absolute;display:block;background:#8000ff;overflow:hidden;transform:scaleX(0);transform-origin:left center;transition:transform .12s ease-out,opacity .3s ease}
+.sp-blk{position:absolute;display:block;background:#8000ff;overflow:hidden;transform:scaleX(0);transform-origin:left center;transition:transform .12s ease-out}
 .sp-blk.on{transform:scaleX(1)}
+.sp-blk:not(.on){transition:transform .3s ease-in}
 .sp-px{position:absolute;width:12.5%;height:12.5%}
 .sp-px.a{background:#2de2c4}
 .sp-px.b{background:#ff3fd0}
