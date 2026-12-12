@@ -15,11 +15,12 @@
   // Timing from the reference frames: the 10.5s frame already shows lines 1-5,
   // so line 1 ~0.3s and line 5 is in place by ~10s. Lines 6-7 are estimates.
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
-  var BOX_AFTER = 1;          // box appears under the second log line
+  var BOX_AFTER = 1;
   var BOX_LINES = ['WELCOME TO', 'SYNX'];
   var MIN_MS = 16000;
   var MAX_MS = 25000;
   var CELL = 100;
+  var KEEP = 0.6;     // fraction of cells the pointer paints, so painted cells stay scattered
   var HOLD_MS = 2200;
   var state = { cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
@@ -56,8 +57,20 @@
     return { c: Math.floor(x / CELL), r: Math.floor(y / CELL) };
   }
 
-  function texture(el, c, r) {
+  // Each painted cell is only partly covered (full, half, or a strip) and has its own texture.
+  function fill(el, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
+    var mode = Math.floor(rnd() * 6);
+    var x = 0, y = 0, w = CELL, h = CELL;
+    if (mode === 1) { w = CELL / 2; }
+    if (mode === 2) { x = CELL / 2; w = CELL / 2; }
+    if (mode === 3) { h = CELL / 2; }
+    if (mode === 4) { y = CELL / 2; h = CELL / 2; }
+    if (mode === 5) { w = CELL * 0.6; h = CELL * 0.6; }
+    el.style.left = (c * CELL + x) + 'px';
+    el.style.top = (r * CELL + y) + 'px';
+    el.style.width = w + 'px';
+    el.style.height = h + 'px';
     var stripeRow = rnd() < 0.35 ? Math.floor(rnd() * 8) : -1;
     for (var i = 0; i < 8; i++) {
       for (var j = 0; j < 8; j++) {
@@ -84,12 +97,12 @@
     if (c < 0 || r < 0 || c >= state.cols || r >= state.rows) return;
     var key = c + ':' + r;
     if (state.lit[key]) return;
+    var keepRoll = rng((c + 7) * 2654435761 ^ (r + 3) * 40503)();
+    if (keepRoll > KEEP) return;
     state.lit[key] = true;
     var el = document.createElement('div');
     el.className = 'sp-blk';
-    el.style.left = (c * CELL) + 'px';
-    el.style.top = (r * CELL) + 'px';
-    texture(el, c, r);
+    fill(el, c, r);
     cellsEl.appendChild(el);
     el.offsetWidth;
     el.classList.add('on');
@@ -100,44 +113,14 @@
     }, hold);
   }
 
-  function trail(p) {
-    if (!state.last) {
-      paint(p.c, p.r);
-    } else {
-      var dc = p.c - state.last.c;
-      var dr = p.r - state.last.r;
-      var steps = Math.max(Math.abs(dc), Math.abs(dr));
-      for (var i = 0; i <= steps; i++) {
-        var t = steps === 0 ? 0 : i / steps;
-        paint(Math.round(state.last.c + dc * t), Math.round(state.last.r + dr * t));
-      }
-    }
-    state.last = p;
-  }
-
   function onPointer(e) {
     if (faded) return;
     var p = cellAt(e.clientX, e.clientY);
     if (!p) { state.last = null; return; }
-    trail(p);
-  }
-
-  // Builds a bordered text frame in the same style: slashes, pipes and underscores around centered lines.
-  function buildBox(lines) {
-    var inner = 40;
-    var rule = ' ' + new Array(inner + 3).join('_') + ' ';
-    var edge = '|' + new Array(inner + 3).join('/') + '|';
-    var out = [rule];
-    out.push('|' + new Array(inner + 3).join(' ') + '|');
-    lines.forEach(function (text) {
-      var left = Math.floor((inner - text.length) / 2);
-      var right = inner - text.length - left;
-      var body = new Array(left + 2).join(' ') + text + new Array(right + 2).join(' ');
-      out.push('|' + body + '|');
-    });
-    out.push('|' + new Array(inner + 3).join(' ') + '|');
-    out.push(edge);
-    return out.join('\n');
+    if (!state.last || state.last.c !== p.c || state.last.r !== p.r) {
+      paint(p.c, p.r);
+    }
+    state.last = p;
   }
 
   function showStep(k) {
@@ -145,10 +128,14 @@
     line.innerHTML = '<span class="t">' + stamp() + '</span>' + STEPS[k];
     logEl.appendChild(line);
     if (k === BOX_AFTER) {
-      var box = document.createElement('pre');
+      var box = document.createElement('div');
       box.className = 'sp-box';
       box.setAttribute('aria-hidden', 'true');
-      box.textContent = buildBox(BOX_LINES);
+      BOX_LINES.forEach(function (text) {
+        var s = document.createElement('span');
+        s.textContent = text;
+        box.appendChild(s);
+      });
       logEl.appendChild(box);
     }
   }
