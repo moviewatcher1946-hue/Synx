@@ -15,8 +15,8 @@
   // Timing from the reference frames: the 10.5s frame already shows lines 1-5,
   // so line 1 ~0.3s and line 5 is in place by ~10s. Lines 6-7 are estimates.
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
-  var MIN_MS = 16000;
-  var MAX_MS = 25000;
+  var MIN_MS = 18000;
+  var MAX_MS = 28000;
   var CELL = 100;
   // Arrangement from the reference screenshot, in cell offsets (col, row).
   // Approximate: the screenshot is small, so refine this against a larger one.
@@ -30,11 +30,11 @@
     [2, 6], [3, 6],
     [2, 7], [3, 7]
   ];
-  var ARRANGE_AT = 1500;     // when the arrangement starts sliding in
-  var ARRANGE_STAGGER = 70;  // ms between cells
-  var ARRANGE_HOLD = 3200;   // how long the arrangement stays before it slides out
+  var ARRANGE_AT = 2000;      // when the arrangement starts revealing
+  var ARRANGE_STAGGER = 180;  // ms between cells, slow enough to read each reveal
+  var ARRANGE_HOLD = 4500;    // how long the arrangement stays before it clears
   var KEEP = 0.85;
-  var HOLD_MS = 2600;
+  var HOLD_MS = 3400;
   var state = { cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
   var minDone = false;
@@ -70,13 +70,12 @@
     return { c: Math.floor(x / CELL), r: Math.floor(y / CELL) };
   }
 
-  // Every block is a full square cell; only the inner texture varies.
-  function fill(el, c, r) {
+  // The cell wrapper is clipped; the purple fill slides inside it. Only the texture varies per cell.
+  function fill(wrap, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
-    el.style.left = (c * CELL) + 'px';
-    el.style.top = (r * CELL) + 'px';
-    el.style.width = CELL + 'px';
-    el.style.height = CELL + 'px';
+    var inner = document.createElement('div');
+    inner.className = 'sp-fill';
+    wrap.appendChild(inner);
     var stripeRow = rnd() < 0.35 ? Math.floor(rnd() * 8) : -1;
     for (var i = 0; i < 8; i++) {
       for (var j = 0; j < 8; j++) {
@@ -87,14 +86,14 @@
           px.className = 'sp-px ' + kind;
           px.style.left = (j * 12.5) + '%';
           px.style.top = (i * 12.5) + '%';
-          el.appendChild(px);
+          inner.appendChild(px);
         }
       }
       if (i === stripeRow) {
         var line = document.createElement('i');
         line.className = 'sp-px l';
         line.style.top = (i * 12.5 + 5) + '%';
-        el.appendChild(line);
+        inner.appendChild(line);
       }
     }
   }
@@ -110,6 +109,8 @@
     state.lit[key] = true;
     var el = document.createElement('div');
     el.className = 'sp-blk';
+    el.style.left = (c * CELL) + 'px';
+    el.style.top = (r * CELL) + 'px';
     fill(el, c, r);
     cellsEl.appendChild(el);
     el.offsetWidth;
@@ -117,7 +118,7 @@
     var hold = holdOverride || (HOLD_MS + ((c * 13 + r * 7) % 9) * 120);
     setTimeout(function () {
       el.classList.remove('on');
-      setTimeout(function () { el.remove(); delete state.lit[key]; }, 400);
+      setTimeout(function () { el.remove(); delete state.lit[key]; }, 600);
     }, hold);
   }
 
