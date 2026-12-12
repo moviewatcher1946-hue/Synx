@@ -15,6 +15,7 @@
   // Measured from the reference video: line 1 at ~0.3s, line 2 at ~3s.
   // Remaining stages are spaced evenly after that.
   var STEP_AT = [300, 3000, 3900, 4800, 5700, 6600, 7500];
+  var ART_AT = 4200;
   var CELL = 100;
   var MIN_MS = 8500;
   var MAX_MS = 15000;
@@ -23,6 +24,7 @@
   var faded = false;
   var minDone = false;
   var loaded = document.readyState === 'complete';
+  var art = null;
 
   function pad(n) { return String(n).padStart(2, '0'); }
   function stamp() {
@@ -90,6 +92,16 @@
     logEl.appendChild(line);
   }
 
+  function showArt() {
+    art = document.createElement('div');
+    art.className = 'sp-art';
+    art.setAttribute('aria-hidden', 'true');
+    art.textContent = 'SYNX';
+    splash.appendChild(art);
+    art.offsetWidth;
+    art.classList.add('on');
+  }
+
   function fade() {
     if (faded) return;
     faded = true;
@@ -108,6 +120,7 @@
   STEPS.forEach(function (_, i) {
     setTimeout(function () { showStep(i); }, STEP_AT[i]);
   });
+  setTimeout(showArt, ART_AT);
   setTimeout(function () { minDone = true; maybeFade(); }, MIN_MS);
   if (!loaded) window.addEventListener('load', function () { loaded = true; maybeFade(); });
   setTimeout(fade, MAX_MS);
