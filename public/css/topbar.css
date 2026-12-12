@@ -16,3 +16,7 @@
   .sxbtn kbd{display:none}
   .sxbtn.hide-sm{display:none}
 }
+
+/* Upload popup (Files / Folder): hidden until uploader.js adds the open class next to the button. */
+.upmenu{display:none}
+.upmenu.open{display:flex}
