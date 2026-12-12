@@ -19,18 +19,44 @@
   var drives = document.getElementById('sxDrives');
   var mode = document.getElementById('sxMode');
   if (!badge || !store || !drives || !mode) return;
-  function sync() {
-    var st = document.getElementById('stTxt');
-    var txt = st ? st.textContent.trim() : '';
-    store.textContent = txt || '\u2013';
-    var n = document.querySelectorAll('#folders .folder:not(.skel)').length;
-    drives.textContent = n ? String(n) : '\u2013';
-    var demoBar = document.getElementById('demoBar');
-    var demo = demoBar ? !demoBar.hidden : false;
-    badge.textContent = demo ? 'Demo' : 'Connected';
-    badge.classList.toggle('demo', demo);
-    mode.textContent = demo ? 'Sample data' : 'Your drives';
+
+  // Only write when a value actually changes. Writing the same text again would fire the observer again.
+  function setText(el, value) {
+    if (el.textContent !== value) el.textContent = value;
   }
-  new MutationObserver(sync).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  function setClass(el, name, on) {
+    if (el.classList.contains(name) !== on) el.classList.toggle(name, on);
+  }
+
+  var busy = false;
+  function sync() {
+    if (busy) return;
+    busy = true;
+    try {
+      var st = document.getElementById('stTxt');
+      var txt = st ? st.textContent.trim() : '';
+      setText(store, txt || '\u2013');
+      var n = document.querySelectorAll('#folders .folder:not(.skel)').length;
+      setText(drives, n ? String(n) : '\u2013');
+      var demoBar = document.getElementById('demoBar');
+      var demo = demoBar ? !demoBar.hidden : false;
+      setText(badge, demo ? 'Demo' : 'Connected');
+      setClass(badge, 'demo', demo);
+      setText(mode, demo ? 'Sample data' : 'Your drives');
+    } finally {
+      busy = false;
+    }
+  }
+
+  // Watch only the places sync() reads from, never the whole body, so our own writes cannot re-trigger it.
+  var watch = [
+    ['stTxt', { childList: true, characterData: true, subtree: true }],
+    ['folders', { childList: true, subtree: true }],
+    ['demoBar', { attributes: true, attributeFilter: ['hidden'] }]
+  ];
+  watch.forEach(function (w) {
+    var el = document.getElementById(w[0]);
+    if (el) new MutationObserver(sync).observe(el, w[1]);
+  });
   sync();
 })();
