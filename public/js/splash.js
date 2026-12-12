@@ -19,7 +19,7 @@
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
   var MIN_MS = 18000;
   var MAX_MS = 28000;
-  // The reference grid is 8 columns across and 8 rows down, from its left edge to the screen edge.
+  // The reference grid is 8 columns across and 8 rows down, anchored to the right edge of the panel.
   var COLS_ACROSS = 8;
   var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
   var HOLD_MS = 3400; // how long a painted block stays before it slides out
@@ -29,7 +29,7 @@
   // Cells outside this shape never exist, so they never draw and never paint.
   var GRID_START = [1, 0, 2, 2, 2, 3, 2, 5];
   var ROWS_ACROSS = GRID_START.length;
-  var state = { cell: 100, cols: 0, rows: 0, lit: {}, last: null };
+  var state = { cell: 100, ox: 0, oy: 0, cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
   var minDone = false;
   var loaded = document.readyState === 'complete';
@@ -52,20 +52,24 @@
     return r >= 0 && r < GRID_START.length && c >= GRID_START[r] && c < state.cols;
   }
 
+  // Every cell and block is placed from one shared origin (state.ox, state.oy), so grid and blocks always line up.
+  function place(el, c, r) {
+    el.style.left = (state.ox + c * state.cell) + 'px';
+    el.style.top = (state.oy + r * state.cell) + 'px';
+    el.style.width = state.cell + 'px';
+    el.style.height = state.cell + 'px';
+  }
+
   // Draws each cell as its own box. Each edge is drawn once: top and left always, bottom and right only where nothing is drawn beyond.
   function drawGrid() {
     cellsEl.querySelectorAll('.sp-cell').forEach(function (n) { n.remove(); });
-    var cell = state.cell;
     for (var r = 0; r < GRID_START.length; r++) {
       for (var c = GRID_START[r]; c < state.cols; c++) {
         var el = document.createElement('div');
         el.className = 'sp-cell';
         if (!inGrid(c, r + 1)) el.classList.add('b');
         if (!inGrid(c + 1, r)) el.classList.add('r');
-        el.style.left = (c * cell) + 'px';
-        el.style.top = (r * cell) + 'px';
-        el.style.width = cell + 'px';
-        el.style.height = cell + 'px';
+        place(el, c, r);
         cellsEl.appendChild(el);
       }
     }
@@ -79,6 +83,9 @@
     state.cell = Math.max(1, Math.floor(Math.min(w / COLS_ACROSS, h / ROWS_ACROSS)));
     state.cols = COLS_ACROSS;
     state.rows = ROWS_ACROSS;
+    // Anchor the grid to the panel's right edge and top, so it sits where the reference sits.
+    state.ox = w - COLS_ACROSS * state.cell;
+    state.oy = 0;
     state.lit = {};
     state.last = null;
     drawGrid();
@@ -86,10 +93,13 @@
 
   function cellAt(clientX, clientY) {
     var rect = cellsEl.getBoundingClientRect();
-    var x = clientX - rect.left;
-    var y = clientY - rect.top;
-    if (x < 0 || y < 0 || x > rect.width || y > rect.height) return null;
-    return { c: Math.floor(x / state.cell), r: Math.floor(y / state.cell) };
+    var x = clientX - rect.left - state.ox;
+    var y = clientY - rect.top - state.oy;
+    if (x < 0 || y < 0) return null;
+    var c = Math.floor(x / state.cell);
+    var r = Math.floor(y / state.cell);
+    if (c >= state.cols || r >= state.rows) return null;
+    return { c: c, r: r };
   }
 
   // The clipped cell holds the sliding fill. Each cell gets a denser texture: many pixel accents, lavender bars and stripes.
@@ -135,14 +145,9 @@
       if (keepRoll > KEEP) return;
     }
     state.lit[key] = true;
-    var cell = state.cell;
     var el = document.createElement('div');
     el.className = 'sp-blk';
-    // Start exactly on the cell's left and top grid lines, so the block attaches to the grid edges.
-    el.style.left = (c * cell) + 'px';
-    el.style.top = (r * cell) + 'px';
-    el.style.width = cell + 'px';
-    el.style.height = cell + 'px';
+    place(el, c, r);
     fill(el, c, r);
     cellsEl.appendChild(el);
     el.offsetWidth;
