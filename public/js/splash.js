@@ -3,6 +3,8 @@
   if (!splash) return;
   var cellsEl = document.getElementById('spCells');
   var logEl = document.getElementById('spLog');
+  var tagEl = splash.querySelector('.sp-tag');
+  if (tagEl) tagEl.textContent = 'START STORING IN SYNX TODAY';
   var STEPS = [
     'INCOMING HTTP REQUEST DETECTED ...',
     'SERVICE WAKING UP ...',
@@ -90,7 +92,7 @@
     return { c: Math.floor(x / state.cell), r: Math.floor(y / state.cell) };
   }
 
-  // The clipped cell holds the sliding fill; only the inner texture varies per cell.
+  // The clipped cell holds the sliding fill. Each cell gets a denser texture: many pixel accents, lavender bars and stripes.
   function fill(wrap, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
     var inner = document.createElement('div');
@@ -98,11 +100,14 @@
     // Small per-block delay so neighbouring blocks never move together.
     inner.style.transitionDelay = Math.round(rnd() * STAGGER_MS) + 'ms';
     wrap.appendChild(inner);
-    var stripeRow = rnd() < 0.35 ? Math.floor(rnd() * 8) : -1;
+    var stripeRows = [];
+    for (var s = 0; s < 3; s++) {
+      if (rnd() < 0.6) stripeRows.push(Math.floor(rnd() * 8));
+    }
     for (var i = 0; i < 8; i++) {
       for (var j = 0; j < 8; j++) {
         var roll = rnd();
-        var kind = roll < 0.1 ? 'a' : roll < 0.14 ? 'b' : roll < 0.2 ? 'c' : '';
+        var kind = roll < 0.22 ? 'a' : roll < 0.3 ? 'b' : roll < 0.42 ? 'c' : '';
         if (kind) {
           var px = document.createElement('i');
           px.className = 'sp-px ' + kind;
@@ -111,7 +116,7 @@
           inner.appendChild(px);
         }
       }
-      if (i === stripeRow) {
+      if (stripeRows.indexOf(i) >= 0) {
         var line = document.createElement('i');
         line.className = 'sp-px l';
         line.style.top = (i * 12.5 + 5) + '%';
