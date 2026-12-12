@@ -12,7 +12,7 @@
     'ENVIRONMENT VARIABLES INJECTED ...',
     'FINALIZING STARTUP ...'
   ];
-  var CELL = 36;
+  var CELL = 100;
   var MIN_MS = 7500;
   var MAX_MS = 15000;
   var grid = { cols: 0, rows: 0, lit: {} };
