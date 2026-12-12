@@ -1,12 +1,13 @@
 /* Synx dashboard header and status row. Uses Synx's own colours and fonts from the render.css variables.
-   The sidebar brand and the top bar share one 56px header row, so they read as one connected header. */
+   The sidebar brand and the top bar share one 56px header row at the top of the page, so they read as one header. */
 
-/* Shared header row: sidebar brand (left) and top bar (right) use the same height and divider line. */
+/* Shared header row: the main column starts at the top of the page, so the top bar sits level with the sidebar brand. */
+main{padding-top:0}
 .side{padding-top:0}
 .brand{box-sizing:border-box;height:56px;margin:0 -12px 12px;padding:0 16px;border-bottom:var(--b);gap:12px}
 
 /* Top bar */
-.sxbar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:stretch;height:56px;margin:-48px -48px 0;background:var(--side);border-bottom:var(--b);box-sizing:border-box}
+.sxbar{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:stretch;height:56px;margin:0 -48px 0;background:var(--side);border-bottom:var(--b);box-sizing:border-box}
 .sxbar-l,.sxbar-r{display:flex;align-items:stretch;min-width:0}
 .sxlogo{width:56px;display:grid;place-items:center;color:var(--white);border-right:var(--b);flex:none}
 .sxlogo svg{width:22px;height:22px;fill:currentColor}
@@ -45,8 +46,9 @@
 .sxhead{font:500 12px/16px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 10px 6px}
 
 @media (max-width:900px){
+  main{padding-top:0}
   .brand{height:auto;margin:0 -12px 12px;padding:12px 16px}
-  .sxbar{position:static;margin:-16px -12px 0;height:52px}
+  .sxbar{position:static;margin:0 -12px 0;height:52px}
   .sxcrumbs,.sxws b,.sxws .sxwsname{display:none}
   .sxbtn kbd,.sxbtn.hide-sm{display:none}
   .sxstrip{margin:0 -12px 16px}
