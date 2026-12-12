@@ -12,8 +12,11 @@
     'ENVIRONMENT VARIABLES INJECTED ...',
     'FINALIZING STARTUP ...'
   ];
+  // Measured from the reference video: line 1 at ~0.3s, line 2 at ~3s.
+  // Remaining stages are spaced evenly after that.
+  var STEP_AT = [300, 3000, 3900, 4800, 5700, 6600, 7500];
   var CELL = 100;
-  var MIN_MS = 7500;
+  var MIN_MS = 8500;
   var MAX_MS = 15000;
   var grid = { cols: 0, rows: 0, lit: {} };
   var last = null;
@@ -54,7 +57,8 @@
     el.style.width = (CELL - 2) + 'px';
     el.style.height = (CELL - 2) + 'px';
     cellsEl.appendChild(el);
-    requestAnimationFrame(function () { el.classList.add('on'); });
+    el.offsetWidth;
+    el.classList.add('on');
     grid.lit[key] = true;
   }
 
@@ -84,7 +88,6 @@
     var line = document.createElement('div');
     line.innerHTML = '<span class="t">' + stamp() + '</span>' + STEPS[k];
     logEl.appendChild(line);
-    requestAnimationFrame(function () { line.classList.add('on'); });
   }
 
   function fade() {
@@ -103,7 +106,7 @@
   splash.addEventListener('pointermove', onPointer);
   splash.addEventListener('pointerdown', onPointer);
   STEPS.forEach(function (_, i) {
-    setTimeout(function () { showStep(i); }, 300 + i * 900);
+    setTimeout(function () { showStep(i); }, STEP_AT[i]);
   });
   setTimeout(function () { minDone = true; maybeFade(); }, MIN_MS);
   if (!loaded) window.addEventListener('load', function () { loaded = true; maybeFade(); });
