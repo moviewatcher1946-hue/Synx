@@ -17,17 +17,16 @@
   // Timing from the reference frames: the 10.5s frame already shows lines 1-5,
   // so line 1 ~0.3s and line 5 is in place by ~10s. Lines 6-7 are estimates.
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
-  // The welcome banner now appears after the last startup line, so it never runs at the same time as "Service waking up".
+  // The welcome banner appears after the last startup line, never alongside "Service waking up".
   var BANNER_AT = 13000;
   var MIN_MS = 18000;
   var MAX_MS = 28000;
-  // The reference grid is 8 columns across, anchored to the right edge of the panel.
   var COLS_ACROSS = 8;
   // Reference cell size: 84 px in a 1568 px wide window, so a cell is 84 / 1568 = 5.36% of the window width.
   var CELL_W_RATIO = 84 / 1568;
-  var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
-  var HOLD_MS = 3400; // how long a painted block stays before it slides out
-  var STAGGER_MS = 260; // each block starts a little apart from its neighbours, so they never move in sync
+  var KEEP = 0.85;
+  var HOLD_MS = 3400;
+  var STAGGER_MS = 260;
   var BANNER = [
     '||                                               ||',
     '||   █   █ █████ █      ████  ███  █   █ █████   ||',
@@ -44,13 +43,26 @@
     '||                                               ||'
   ];
   var state = { cell: 100, ox: 0, oy: 0, cols: 0, rows: 0, lit: {}, last: null };
-  // Grid from the reference screenshot, measured from its leftmost column (column 0).
-  // For each row, the column where its first cell starts. Every row runs to the right edge.
-  // Cells outside this shape never exist, so they never draw and never paint.
   var GRID_START = [1, 0, 2, 2, 2, 3, 2, 5];
   var ROWS_ACROSS = GRID_START.length;
   // Cells removed from the shape, as "column:row". Row 3, column 2 was marked for removal.
   var HOLES = { '2:3': true };
+
+  // The five designs from the reference. Each is an 8x8 map: '.' empty, 'p' purple,
+  // 'l' lavender band (full-width row), 'L' lavender block, 'g' green, 'k' pink, 'w' pale checker.
+  // These are approximations read from the screenshot, not exact pixel copies.
+  var DESIGNS = [
+    // 1. Lavender bands: thin and thick pale bars, sometimes a pink line.
+    ['........', 'llllllll', '........', 'lll.....', '........', 'llllllll', '........', 'kkk.....'],
+    // 2. Lavender blocks: large pale squares with a checker-like bottom row.
+    ['........', 'LLLL....', 'LLLL....', 'LLLL....', '........', '........', 'w.w.w.w.', '.w.w.w.w'],
+    // 3. Pink square with pale bumps along the bottom.
+    ['........', '..kk....', '..kk....', '........', '........', 'w.w.w.w.', '.w.w.w.w', 'w.w.w.w.'],
+    // 4. Green chevrons: green V and zigzag shapes.
+    ['........', '........', 'gg.gg.gg', '.g.gg.g.', '..g..g..', '........', 'gg.gg.gg', '..g..g..'],
+    // 5. Pale checker: small pale squares, mostly on the right edge.
+    ['.......w', '......w.', '.......w', '......w.', '.......w', '......w.', '.......w', '......w.']
+  ];
   var faded = false;
   var minDone = false;
   var loaded = document.readyState === 'complete';
@@ -75,7 +87,6 @@
     return !HOLES[c + ':' + r];
   }
 
-  // Every cell and block is placed from one shared origin (state.ox, state.oy), so grid and blocks always line up.
   function place(el, c, r) {
     el.style.left = (state.ox + c * state.cell) + 'px';
     el.style.top = (state.oy + r * state.cell) + 'px';
@@ -83,7 +94,6 @@
     el.style.height = state.cell + 'px';
   }
 
-  // Draws each cell as its own box. Each edge is drawn once: top and left always, bottom and right only where nothing is drawn beyond.
   function drawGrid() {
     cellsEl.querySelectorAll('.sp-cell').forEach(function (n) { n.remove(); });
     for (var r = 0; r < GRID_START.length; r++) {
@@ -102,13 +112,11 @@
   function build() {
     cellsEl.querySelectorAll('.sp-blk').forEach(function (n) { n.remove(); });
     var w = cellsEl.clientWidth;
-    // Cell size is set by the window width, like the reference. It only shrinks if the 8 columns would not fit the panel.
     var byWindow = window.innerWidth * CELL_W_RATIO;
     var byPanel = w / COLS_ACROSS;
     state.cell = Math.max(1, Math.floor(Math.min(byWindow, byPanel)));
     state.cols = COLS_ACROSS;
     state.rows = ROWS_ACROSS;
-    // Anchor the grid to the panel's right edge and top, so it sits where the reference sits.
     state.ox = w - COLS_ACROSS * state.cell;
     state.oy = 0;
     state.lit = {};
@@ -127,28 +135,34 @@
     return { c: c, r: r };
   }
 
-  // Texture of one block: a solid purple field with horizontal lavender bands, thin and thick, at different heights.
-  // No random pixels: the only variation is band height and position.
+  // Each block draws one of the five designs. The design is fixed by position, so a cell always looks the same.
   function fill(wrap, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
     var inner = document.createElement('div');
     inner.className = 'sp-fill';
-    // Small per-block delay so neighbouring blocks never move together.
     inner.style.transitionDelay = Math.round(rnd() * STAGGER_MS) + 'ms';
     wrap.appendChild(inner);
-    // Horizontal bands: 3 to 6 per block, each 2% or 6% of the block tall.
-    var bands = 3 + Math.floor(rnd() * 4);
-    for (var b = 0; b < bands; b++) {
-      var band = document.createElement('i');
-      band.className = 'sp-px l';
-      band.style.top = Math.floor(rnd() * 94) + '%';
-      band.style.height = (rnd() < 0.5 ? 2 : 6) + '%';
-      inner.appendChild(band);
+    var design = DESIGNS[(c * 3 + r * 2) % DESIGNS.length];
+    for (var i = 0; i < 8; i++) {
+      for (var j = 0; j < 8; j++) {
+        var ch = design[i].charAt(j);
+        if (ch === '.' || ch === 'p') continue;
+        var px = document.createElement('i');
+        var cls = ch === 'g' ? 'a' : ch === 'k' ? 'b' : ch === 'l' ? 'l' : 'c';
+        px.className = 'sp-px ' + cls;
+        if (ch === 'l') {
+          px.style.top = (i * 12.5 + 3) + '%';
+          px.style.height = '6%';
+        } else {
+          px.style.left = (j * 12.5) + '%';
+          px.style.top = (i * 12.5) + '%';
+        }
+        inner.appendChild(px);
+      }
     }
   }
 
   function paint(c, r, force) {
-    // Missing cells stay missing: nothing is ever painted outside the grid shape.
     if (!inGrid(c, r)) return;
     var key = c + ':' + r;
     if (state.lit[key]) return;
@@ -171,7 +185,6 @@
     }, hold);
   }
 
-  // Moving between cells paints the cells of a stair step, so the painted shape stays connected.
   function trail(p) {
     var last = state.last;
     paint(p.c, p.r, true);
