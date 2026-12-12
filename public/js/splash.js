@@ -19,19 +19,38 @@
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
   var MIN_MS = 18000;
   var MAX_MS = 28000;
-  // The reference grid is 8 columns across, anchored to the right edge of the panel.
+  // The reference grid is 8 columns across and 8 rows down, anchored to the right edge of the panel.
   var COLS_ACROSS = 8;
   // Reference cell size: 84 px in a 1568 px wide window, so a cell is 84 / 1568 = 5.36% of the window width.
   var CELL_W_RATIO = 84 / 1568;
   var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
   var HOLD_MS = 3400; // how long a painted block stays before it slides out
   var STAGGER_MS = 260; // each block starts a little apart from its neighbours, so they never move in sync
+  // Welcome banner, shown in the log column after the second line.
+  var BANNER_AFTER = 1;
+  var BANNER = [
+    '||                                               ||',
+    '||   █   █ █████ █      ████  ███  █   █ █████   ||',
+    '||   █   █ █     █     █     █   █ ██ ██ █       ||',
+    '||   █ █ █ ████  █     █     █   █ █ █ █ ████    ||',
+    '||   ██ ██ █     █     █     █   █ █   █ █       ||',
+    '||   █   █ █████ █████  ████  ███  █   █ █████   ||',
+    '||                                               ||',
+    '||   █████  ███      █████ █   █ █   █ █   █     ||',
+    '||     █   █   █     █      █ █  ██  █  █ █      ||',
+    '||     █   █   █      ████   █   █ █ █   █       ||',
+    '||     █   █   █         █   █   █  ██  █ █      ||',
+    '||     █    ███      █████   █   █   █ █   █     ||',
+    '||                                               ||'
+  ];
+  var MIN_MS_PLACEHOLDER = 0;
+  var CELL = 100;     // every painted block is one full square grid cell
+  var state = { cell: 100, ox: 0, oy: 0, cols: 0, rows: 0, lit: {}, last: null };
   // Grid from the reference screenshot, measured from its leftmost column (column 0).
   // For each row, the column where its first cell starts. Every row runs to the right edge.
   // Cells outside this shape never exist, so they never draw and never paint.
   var GRID_START = [1, 0, 2, 2, 2, 3, 2, 5];
   var ROWS_ACROSS = GRID_START.length;
-  var state = { cell: 100, ox: 0, oy: 0, cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
   var minDone = false;
   var loaded = document.readyState === 'complete';
@@ -194,6 +213,13 @@
     var line = document.createElement('div');
     line.innerHTML = '<span class="t">' + stamp() + '</span>' + STEPS[k];
     logEl.appendChild(line);
+    if (k === BANNER_AFTER) {
+      var pre = document.createElement('pre');
+      pre.setAttribute('aria-hidden', 'true');
+      pre.style.cssText = 'margin:18px 0 22px;white-space:pre;font-family:"Courier New",Courier,monospace;font-size:clamp(9px,1.9vw,17px);line-height:1.15;color:#8a8a8a;text-shadow:0 0 4px rgba(180,180,180,0.35);animation:sp-in .6s ease both;';
+      pre.textContent = BANNER.join('\n');
+      logEl.appendChild(pre);
+    }
   }
 
   function fade() {
