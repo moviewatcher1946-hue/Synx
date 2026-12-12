@@ -16,11 +16,11 @@
   // so line 1 ~0.3s and line 5 is in place by ~10s. Lines 6-7 are estimates.
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
   var BOX_AFTER = 1;          // box appears under the second log line
-  var BOX_TEXT = 'SYNX';      // replace with your text
+  var BOX_LINES = ['WELCOME TO', 'SYNX'];
   var MIN_MS = 16000;
   var MAX_MS = 25000;
-  var CELL = 100;             // one grid cell = one painted block
-  var HOLD_MS = 2200;         // how long a painted block stays before clearing
+  var CELL = 100;
+  var HOLD_MS = 2200;
   var state = { cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
   var minDone = false;
@@ -122,15 +122,33 @@
     trail(p);
   }
 
+  // Builds a bordered text frame in the same style: slashes, pipes and underscores around centered lines.
+  function buildBox(lines) {
+    var inner = 40;
+    var rule = ' ' + new Array(inner + 3).join('_') + ' ';
+    var edge = '|' + new Array(inner + 3).join('/') + '|';
+    var out = [rule];
+    out.push('|' + new Array(inner + 3).join(' ') + '|');
+    lines.forEach(function (text) {
+      var left = Math.floor((inner - text.length) / 2);
+      var right = inner - text.length - left;
+      var body = new Array(left + 2).join(' ') + text + new Array(right + 2).join(' ');
+      out.push('|' + body + '|');
+    });
+    out.push('|' + new Array(inner + 3).join(' ') + '|');
+    out.push(edge);
+    return out.join('\n');
+  }
+
   function showStep(k) {
     var line = document.createElement('div');
     line.innerHTML = '<span class="t">' + stamp() + '</span>' + STEPS[k];
     logEl.appendChild(line);
     if (k === BOX_AFTER) {
-      var box = document.createElement('div');
+      var box = document.createElement('pre');
       box.className = 'sp-box';
       box.setAttribute('aria-hidden', 'true');
-      box.textContent = BOX_TEXT;
+      box.textContent = buildBox(BOX_LINES);
       logEl.appendChild(box);
     }
   }
