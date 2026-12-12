@@ -21,8 +21,7 @@
   var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
   var HOLD_MS = 2600;
   // Grid from the reference screenshot: for each row, the first column that has a cell.
-  // Rows run top to bottom and each row extends to the right edge of the grid.
-  // Gaps are rows whose first column jumps, which leaves the missing outlines seen in the reference.
+  // Every row runs to the right edge. Cells outside this shape never exist, so they never draw and never paint.
   var GRID_START = [5, 4, 6, 7, 6, 7, 6, 9];
   var state = { cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
@@ -110,7 +109,8 @@
   }
 
   function paint(c, r, force) {
-    if (c < 0 || r < 0 || c >= state.cols || r >= state.rows) return;
+    // Missing cells stay missing: nothing is ever painted outside the grid shape.
+    if (!inGrid(c, r)) return;
     var key = c + ':' + r;
     if (state.lit[key]) return;
     if (!force) {
