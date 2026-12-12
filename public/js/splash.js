@@ -50,6 +50,8 @@
   // Cells outside this shape never exist, so they never draw and never paint.
   var GRID_START = [1, 0, 2, 2, 2, 3, 2, 5];
   var ROWS_ACROSS = GRID_START.length;
+  // Cells removed from the shape, as "column:row". Row 3, column 2 was marked for removal.
+  var HOLES = { '2:3': true };
   var faded = false;
   var minDone = false;
   var loaded = document.readyState === 'complete';
@@ -69,7 +71,9 @@
   }
 
   function inGrid(c, r) {
-    return r >= 0 && r < GRID_START.length && c >= GRID_START[r] && c < state.cols;
+    if (r < 0 || r >= GRID_START.length) return false;
+    if (c < GRID_START[r] || c >= state.cols) return false;
+    return !HOLES[c + ':' + r];
   }
 
   // Every cell and block is placed from one shared origin (state.ox, state.oy), so grid and blocks always line up.
@@ -85,6 +89,7 @@
     cellsEl.querySelectorAll('.sp-cell').forEach(function (n) { n.remove(); });
     for (var r = 0; r < GRID_START.length; r++) {
       for (var c = GRID_START[r]; c < state.cols; c++) {
+        if (!inGrid(c, r)) continue;
         var el = document.createElement('div');
         el.className = 'sp-cell';
         if (!inGrid(c, r + 1)) el.classList.add('b');
