@@ -13,7 +13,21 @@
     });
   });
 
-  // Status row: mirrors the dashboard's own storage text, drive cards and demo flag.
+  // Help opens the help section of the settings page. The avatar opens the account settings.
+  var help = document.querySelector('.sxicon[aria-label="Help"]');
+  if (help) help.addEventListener('click', function () { location.href = '/settings.html#help'; });
+  var me = document.querySelector('.sxav.me');
+  if (me) {
+    me.style.cursor = 'pointer';
+    me.setAttribute('role', 'link');
+    me.setAttribute('tabindex', '0');
+    me.setAttribute('aria-label', 'Settings');
+    me.addEventListener('click', function () { location.href = '/settings.html'; });
+    me.addEventListener('keydown', function (e) { if (e.key === 'Enter') location.href = '/settings.html'; });
+  }
+
+  // Workspace label: the top bar is only showing your own drives, so the label reads "My drives".
+  // Status row is gone; nothing to mirror.
   var badge = document.getElementById('sxBadge');
   var store = document.getElementById('sxStore');
   var drives = document.getElementById('sxDrives');
