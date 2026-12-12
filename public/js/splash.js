@@ -15,14 +15,14 @@
   // Timing from the reference frames: the 10.5s frame already shows lines 1-5,
   // so line 1 ~0.3s and line 5 is in place by ~10s. Lines 6-7 are estimates.
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
-  var MIN_MS = 16000;
-  var MAX_MS = 25000;
+  var MIN_MS = 18000;
+  var MAX_MS = 28000;
   // The reference grid is 8 columns across, from its left edge to the screen edge.
   var COLS_ACROSS = 8;
   var CELL_MIN = 60;
   var CELL_MAX = 140;
   var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
-  var HOLD_MS = 2600;
+  var HOLD_MS = 3800; // how long a painted block stays before it slides out
   // Grid from the reference screenshot, measured from its leftmost column (column 0).
   // For each row, the column where its first cell starts. Every row runs to the right edge.
   // Cells outside this shape never exist, so they never draw and never paint.
@@ -89,14 +89,12 @@
     return { c: Math.floor(x / state.cell), r: Math.floor(y / state.cell) };
   }
 
-  // Every block is a full square cell; only the inner texture varies.
-  function fill(el, c, r) {
+  // The clipped cell holds the sliding fill; only the inner texture varies per cell.
+  function fill(wrap, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
-    var cell = state.cell;
-    el.style.left = (c * cell) + 'px';
-    el.style.top = (r * cell) + 'px';
-    el.style.width = cell + 'px';
-    el.style.height = cell + 'px';
+    var inner = document.createElement('div');
+    inner.className = 'sp-fill';
+    wrap.appendChild(inner);
     var stripeRow = rnd() < 0.35 ? Math.floor(rnd() * 8) : -1;
     for (var i = 0; i < 8; i++) {
       for (var j = 0; j < 8; j++) {
@@ -107,14 +105,14 @@
           px.className = 'sp-px ' + kind;
           px.style.left = (j * 12.5) + '%';
           px.style.top = (i * 12.5) + '%';
-          el.appendChild(px);
+          inner.appendChild(px);
         }
       }
       if (i === stripeRow) {
         var line = document.createElement('i');
         line.className = 'sp-px l';
         line.style.top = (i * 12.5 + 5) + '%';
-        el.appendChild(line);
+        inner.appendChild(line);
       }
     }
   }
@@ -129,16 +127,21 @@
       if (keepRoll > KEEP) return;
     }
     state.lit[key] = true;
+    var cell = state.cell;
     var el = document.createElement('div');
     el.className = 'sp-blk';
+    el.style.left = (c * cell) + 'px';
+    el.style.top = (r * cell) + 'px';
+    el.style.width = cell + 'px';
+    el.style.height = cell + 'px';
     fill(el, c, r);
     cellsEl.appendChild(el);
     el.offsetWidth;
     el.classList.add('on');
-    var hold = HOLD_MS + ((c * 13 + r * 7) % 9) * 120;
+    var hold = HOLD_MS + ((c * 13 + r * 7) % 9) * 160;
     setTimeout(function () {
       el.classList.remove('on');
-      setTimeout(function () { el.remove(); delete state.lit[key]; }, 400);
+      setTimeout(function () { el.remove(); delete state.lit[key]; }, 700);
     }, hold);
   }
 
