@@ -15,17 +15,30 @@
   // Timing from the reference frames: the 10.5s frame already shows lines 1-5,
   // so line 1 ~0.3s and line 5 is in place by ~10s. Lines 6-7 are estimates.
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
-  var MIN_MS = 16000;
-  var MAX_MS = 25000;
+  var MIN_MS = 18000;
+  var MAX_MS = 28000;
   // Cell size follows the window: about nine columns across the grid panel, within sane limits.
   var COLS_ACROSS = 9;
   var CELL_MIN = 60;
   var CELL_MAX = 140;
-  var KEEP = 0.85;    // chance a stair-step cell is painted, so the shape stays mostly connected
+  var KEEP = 0.85;
   var HOLD_MS = 2600;
   // Grid from the reference screenshot: for each row, the first column that has a cell.
-  // Every row runs to the right edge. Cells outside this shape never exist, so they never draw and never paint.
   var GRID_START = [5, 4, 6, 7, 6, 7, 6, 9];
+  // The reference cluster of painted cells, in cell offsets (col, row). Placed on the grid below;
+  // any offset that lands outside the grid is skipped, so the missing cells stay missing.
+  var ARRANGEMENT = [
+    [0, 0], [1, 0], [2, 0],
+    [2, 1], [3, 1],
+    [1, 2], [2, 2], [4, 2],
+    [3, 3], [4, 3], [5, 3],
+    [3, 4], [2, 5], [4, 5],
+    [2, 6], [3, 6], [3, 7]
+  ];
+  var ARRANGE_ORIGIN = [5, 0];   // grid column and row the cluster starts from
+  var ARRANGE_AT = 2000;
+  var ARRANGE_STAGGER = 180;
+  var ARRANGE_HOLD = 4500;
   var state = { cell: 100, cols: 0, rows: 0, lit: {}, last: null };
   var faded = false;
   var minDone = false;
@@ -118,7 +131,7 @@
     }
   }
 
-  function paint(c, r, force) {
+  function paint(c, r, force, holdOverride) {
     // Missing cells stay missing: nothing is ever painted outside the grid shape.
     if (!inGrid(c, r)) return;
     var key = c + ':' + r;
@@ -134,11 +147,19 @@
     cellsEl.appendChild(el);
     el.offsetWidth;
     el.classList.add('on');
-    var hold = HOLD_MS + ((c * 13 + r * 7) % 9) * 120;
+    var hold = holdOverride || (HOLD_MS + ((c * 13 + r * 7) % 9) * 120);
     setTimeout(function () {
       el.classList.remove('on');
       setTimeout(function () { el.remove(); delete state.lit[key]; }, 400);
     }, hold);
+  }
+
+  function paintArrangement() {
+    ARRANGEMENT.forEach(function (p, i) {
+      setTimeout(function () {
+        paint(ARRANGE_ORIGIN[0] + p[0], ARRANGE_ORIGIN[1] + p[1], true, ARRANGE_HOLD + i * 40);
+      }, ARRANGE_AT + i * ARRANGE_STAGGER);
+    });
   }
 
   // Moving between cells paints the cells of a stair step, so the painted shape stays connected.
@@ -193,6 +214,7 @@
   STEPS.forEach(function (_, i) {
     setTimeout(function () { showStep(i); }, STEP_AT[i]);
   });
+  paintArrangement();
   setTimeout(function () { minDone = true; maybeFade(); }, MIN_MS);
   if (!loaded) window.addEventListener('load', function () { loaded = true; maybeFade(); });
   setTimeout(fade, MAX_MS);
