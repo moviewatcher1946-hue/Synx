@@ -1,5 +1,10 @@
-/* Folder grid: four cards across on desktop, three on laptops, two on phones.
-   Loaded after render.css so it overrides the auto-fill rule there. */
-.folders{grid-template-columns:repeat(4,minmax(0,1fr))}
-@media (max-width:1280px){.folders{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:900px){.folders{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Folder grid. On desktop, folders.js wraps the cards in one .stage element, so the grid goes on .stage.
+   Four cards across on desktop, three on laptops under 1280px, two on phones. */
+.folders>.stage{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;position:static;height:auto;width:100%}
+.folders>.stage>.folder{position:relative;transform:none;opacity:1;z-index:auto;inset:auto}
+@media (max-width:1280px){.folders>.stage{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){.folders>.stage{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Usage bar: the fill width comes from --pw, which folders.js sets on each card (usage as a percent of the limit). */
+.dbar{width:100%;height:4px;background:var(--card2);margin:6px 0 8px;overflow:hidden}
+.dbar i{display:block;height:100%;width:var(--pw,0%);background:var(--c);transition:width .6s ease}
