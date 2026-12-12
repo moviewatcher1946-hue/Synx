@@ -127,8 +127,8 @@
     return { c: c, r: r };
   }
 
-  // Texture of one block, matching the reference: a solid purple field with horizontal lavender bands
-  // (thin and thick, at different heights) and clusters of green and pink pixels on a 12.5% grid.
+  // Texture of one block: a solid purple field with horizontal lavender bands, thin and thick, at different heights.
+  // No random pixels: the only variation is band height and position.
   function fill(wrap, c, r) {
     var rnd = rng((c + 1) * 73856093 ^ (r + 1) * 19349663);
     var inner = document.createElement('div');
@@ -144,20 +144,6 @@
       band.style.top = Math.floor(rnd() * 94) + '%';
       band.style.height = (rnd() < 0.5 ? 2 : 6) + '%';
       inner.appendChild(band);
-    }
-    // Pixel clusters: green (a), pink (b) and pale lavender (c), placed on the 8x8 grid.
-    for (var i = 0; i < 8; i++) {
-      for (var j = 0; j < 8; j++) {
-        var roll = rnd();
-        var kind = roll < 0.12 ? 'a' : roll < 0.18 ? 'b' : roll < 0.26 ? 'c' : '';
-        if (kind) {
-          var px = document.createElement('i');
-          px.className = 'sp-px ' + kind;
-          px.style.left = (j * 12.5) + '%';
-          px.style.top = (i * 12.5) + '%';
-          inner.appendChild(px);
-        }
-      }
     }
   }
 
