@@ -75,28 +75,43 @@ function renderBrowse(sel){
  box.hidden=false;
 }
 
+// Files are selected with the checkbox and acted on from the right-click menu, so rows carry no buttons.
 function card(f,i){
- const [l,c]=EXT[f.ext]||["F","#666"],on=state.selected.has(f.id),trash=state.view==="Trash";
+ const [l,c]=EXT[f.ext]||["F","#666"],on=state.selected.has(f.id);
  const id=esc(f.id);
- const acts=trash
-  ?`<button class="del" data-a="restore" data-id="${id}">Restore</button><button class="del" data-a="rm" data-id="${id}">Delete forever</button>`
-  :`${playable(f.ext)?`<button class="del" data-a="play" data-id="${id}">Play</button>`:""}<button class="del" data-a="pv" data-id="${id}">Preview</button><button class="del" data-a="dl" data-id="${id}">Download</button><button class="del" data-a="rm" data-id="${id}">Delete</button>`;
- return `<div class="fcard glass${on?" picked":""}" style="--i:${i};--c:${c}"><label class="pick"><input type="checkbox" data-sel="${id}" ${on?"checked":""} aria-label="Select ${esc(f.name)}"></label><div class="fh"><span class="ic" style="background:${c}">${l}</span><div class="fi"><div class="fn">${esc(f.name)}</div><div class="fe">.${esc(f.ext)}</div></div></div><div class="fm"><span class="${f.src==="pool"?"pool":""}">${f.src==="pool"?"Pooled":"In Drive"}</span><span class="num">${esc(f.size)}</span><span>${esc(nm(f.acc))}</span></div><div class="acts">${acts}</div></div>`;
+ return `<div class="fcard glass${on?" picked":""}" style="--i:${i};--c:${c}"><label class="pick"><input type="checkbox" data-sel="${id}" ${on?"checked":""} aria-label="Select ${esc(f.name)}"></label><div class="fh"><span class="ic" style="background:${c}">${l}</span><div class="fi"><div class="fn">${esc(f.name)}</div><div class="fe">.${esc(f.ext)}</div></div></div><div class="fm"><span class="${f.src==="pool"?"pool":""}">${f.src==="pool"?"Pooled":"In Drive"}</span><span class="num">${esc(f.size)}</span><span>${esc(nm(f.acc))}</span></div></div>`;
 }
 
 // Drive-style list: one row per file with Name, Owner (drive), Modified and Size columns.
 function row(f){
- const [l,c]=EXT[f.ext]||["F","#666"],on=state.selected.has(f.id),trash=state.view==="Trash";
+ const [l,c]=EXT[f.ext]||["F","#666"],on=state.selected.has(f.id);
  const id=esc(f.id);
  const date=f.modified?new Date(f.modified).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}):"";
- const acts=trash
-  ?`<button class="del" data-a="restore" data-id="${id}">Restore</button><button class="del" data-a="rm" data-id="${id}">Delete forever</button>`
-  :`${playable(f.ext)?`<button class="del" data-a="play" data-id="${id}">Play</button>`:""}<button class="del" data-a="dl" data-id="${id}">Download</button><button class="del" data-a="rm" data-id="${id}">Delete</button>`;
- return `<tr class="${on?"picked":""}"><td class="tc-name"><label class="tc-pick"><input type="checkbox" data-sel="${id}" ${on?"checked":""} aria-label="Select ${esc(f.name)}"></label><span class="ic" style="background:${c}">${l}</span><span class="tc-fn">${esc(f.name)}<em>.${esc(f.ext)}</em></span></td><td>${esc(nm(f.acc))}</td><td>${esc(date)}</td><td class="num">${esc(f.size)}</td><td class="tc-acts">${acts}</td></tr>`;
+ return `<tr class="${on?"picked":""}"><td class="tc-name"><label class="tc-pick"><input type="checkbox" data-sel="${id}" ${on?"checked":""} aria-label="Select ${esc(f.name)}"></label><span class="ic" style="background:${c}">${l}</span><span class="tc-fn" title="${esc(f.name)}.${esc(f.ext)}">${esc(f.name)}<em>.${esc(f.ext)}</em></span></td><td title="${esc(nm(f.acc))}">${esc(nm(f.acc))}</td><td>${esc(date)}</td><td class="num">${esc(f.size)}</td></tr>`;
 }
 function table(L){
- return `<div class="ftab-wrap"><table class="ftab"><thead><tr><th>Name</th><th>Owner</th><th>Modified</th><th>Size</th><th></th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`;
+ return `<div class="ftab-wrap"><table class="ftab"><thead><tr><th>Name</th><th>Owner</th><th>Modified</th><th>Size</th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>`;
 }
+
+// ---------- Right-click menu ----------
+// Everything that used to be a button on each file is here now, plus whole-drive and whole-folder downloads.
+let menu=null;
+function closeMenu(){if(menu){menu.remove();menu=null}}
+function openMenu(x,y,items){
+ closeMenu();
+ menu=document.createElement("div");
+ menu.className="upmenu";menu.setAttribute("role","menu");
+ menu.innerHTML=items.map((it,i)=>`<button class="btn${it.danger?" red":""}" role="menuitem" data-i="${i}">${esc(it.label)}</button>`).join("");
+ document.body.appendChild(menu);
+ const w=menu.offsetWidth,h=menu.offsetHeight;
+ menu.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+"px";
+ menu.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+"px";
+ menu.onclick=e=>{const b=e.target.closest("button[data-i]");if(!b)return;const it=items[+b.dataset.i];closeMenu();it.run()};
+}
+document.addEventListener("pointerdown",e=>{if(menu&&!menu.contains(e.target))closeMenu()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu()});
+window.addEventListener("scroll",closeMenu,true);
+window.addEventListener("resize",closeMenu);
 
 export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  views("vP",false,v=>{state.listP=v;emit()});
@@ -112,10 +127,6 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  $("files").onclick=e=>{
   const cb=e.target.closest("input[data-sel]");
   if(cb){cb.checked?state.selected.add(cb.dataset.sel):state.selected.delete(cb.dataset.sel);emit();return}
-  const b=e.target.closest("button[data-id]");if(!b)return;
-  const f=allFiles().find(x=>x.id===b.dataset.id);if(!f)return;
-  if(b.dataset.a==="restore")return setTrashed([f],false,"Restored");
-  (b.dataset.a==="dl"?onDownload:b.dataset.a==="play"?onPlay:b.dataset.a==="pv"?onPreview:onDelete)(f);
  };
  $("bulk").onclick=e=>{
   const b=e.target.closest("button[data-bulk]");if(!b)return;
@@ -128,6 +139,50 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
   if(k==="restore"){state.pendingBulk=null;return setTrashed(chosen,false,"Restored")}
   if(k==="yes"){state.pendingBulk=null;return state.view==="Trash"?deleteForever(chosen):setTrashed(chosen,true,"Moved to Trash:")}
  };
+
+ // Download many files one after another. Each file goes straight from Google Drive to this browser.
+ async function downloadList(list,label){
+  if(state.demo)return say("Demo mode: downloads are disabled.");
+  if(!list.length)return say(`Nothing to download in ${label}.`,true);
+  const gb=list.reduce((s,f)=>s+(+f.gb||0),0);
+  if(!confirm(`Download ${list.length} file${list.length>1?"s":""} from ${label} (${gb.toFixed(2)} GB)? They download one at a time.`))return;
+  let done=0;
+  for(const f of list){await onDownload(f);done++}
+  say(`Downloaded ${done} of ${list.length} from ${label}.`);
+ }
+
+ // Right-click: files, drive cards and folder tiles get their own menu. Anywhere else keeps the browser menu.
+ document.addEventListener("contextmenu",e=>{
+  const t=e.target;
+  const fileEl=t.closest("#files tr, #files .fcard");
+  const cb=fileEl?.querySelector("input[data-sel]");
+  const tile=t.closest("#browseBox .ftile[data-dir]");
+  const drive=t.closest("#folders .folder[data-k]");
+  if(!cb&&!tile&&!drive)return;
+  e.preventDefault();
+  if(cb){
+   const f=allFiles().find(x=>x.id===cb.dataset.sel);if(!f)return;
+   const trash=state.view==="Trash";
+   const items=trash
+    ?[{label:"Restore",run:()=>setTrashed([f],false,"Restored")},{label:"Delete forever",danger:true,run:()=>onDelete(f)}]
+    :[...(playable(f.ext)?[{label:"Play",run:()=>onPlay(f)}]:[]),
+      {label:"Preview",run:()=>onPreview(f)},
+      {label:"Download",run:()=>onDownload(f)},
+      {label:"Delete",danger:true,run:()=>onDelete(f)}];
+   return openMenu(e.clientX,e.clientY,items);
+  }
+  if(drive){
+   const k=drive.dataset.k;
+   const list=state.files.filter(f=>f.acc===k);
+   return openMenu(e.clientX,e.clientY,[{label:`Download entire drive (${list.length})`,run:()=>downloadList(list,`drive ${nm(k)}`)}]);
+  }
+  if(tile){
+   const k=state.accF,dir=tile.dataset.dir||"";
+   const inDir=f=>f.acc===k&&((f.path||"")===dir||(f.path||"").startsWith(dir+"/"));
+   const list=state.files.filter(inDir);
+   return openMenu(e.clientX,e.clientY,[{label:`Download folder ${dir.split("/").pop()} (${list.length})`,run:()=>downloadList(list,`folder ${dir.split("/").pop()}`)}]);
+  }
+ });
 }
 
 export function renderFiles(){
