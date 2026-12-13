@@ -61,7 +61,6 @@ function renderBulk(L){
 
 // Google Drive style folder area. Subfolders of the open folder appear as folder tiles under a "Folders" heading.
 // Inside a subfolder, a back arrow goes up one level, and the current folder name is shown as the heading.
-// Styles are in css/fix.css (the Content Security Policy blocks <style> tags added from JavaScript).
 // Uses its own box (#browseBox). It must not reuse #browse, which is the Upload button.
 const FOLDER_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>';
 function renderBrowse(sel){
@@ -96,21 +95,24 @@ function table(L){
 }
 
 // ---------- Right-click menu ----------
-// Download and Delete for files, plus whole-drive and whole-folder downloads.
+// Its own element (class ctx-menu) with every style set inline, so no other stylesheet rule can hide or restyle it.
 let menu=null;
 function closeMenu(){if(menu){menu.remove();menu=null}}
 function openMenu(x,y,items){
  closeMenu();
  menu=document.createElement("div");
- menu.className="upmenu";menu.setAttribute("role","menu");
- menu.innerHTML=items.map((it,i)=>`<button class="btn${it.danger?" red":""}" role="menuitem" data-i="${i}">${esc(it.label)}</button>`).join("");
+ menu.className="ctx-menu";
+ menu.setAttribute("role","menu");
+ menu.style.cssText="position:fixed;z-index:2147483000;display:flex;flex-direction:column;min-width:200px;padding:8px 0;background:#0d0d0d;border:.8px solid #4d4d4d;box-shadow:0 4px 12px rgba(0,0,0,.5);font:14px/20px Inter,system-ui,sans-serif;color:#e3e3e3;";
+ menu.innerHTML=items.map((it,i)=>`<button type="button" role="menuitem" data-i="${i}" style="display:block;width:100%;height:36px;padding:8px 14px;text-align:left;background:none;border:0;cursor:pointer;font:inherit;color:${it.danger?"#f0989e":"#e3e3e3"};">${esc(it.label)}</button>`).join("");
  document.body.appendChild(menu);
  const w=menu.offsetWidth,h=menu.offsetHeight;
  menu.style.left=Math.max(8,Math.min(x,innerWidth-w-8))+"px";
  menu.style.top=Math.max(8,Math.min(y,innerHeight-h-8))+"px";
- menu.onclick=e=>{const b=e.target.closest("button[data-i]");if(!b)return;const it=items[+b.dataset.i];closeMenu();it.run()};
+ menu.addEventListener("click",e=>{const b=e.target.closest("button[data-i]");if(!b)return;const it=items[+b.dataset.i];closeMenu();it.run()});
 }
-document.addEventListener("pointerdown",e=>{if(menu&&!menu.contains(e.target))closeMenu()});
+// Click or right-click anywhere else closes the menu. Scrolling and resizing close it too.
+document.addEventListener("pointerdown",e=>{if(menu&&!menu.contains(e.target))closeMenu()},true);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu()});
 window.addEventListener("scroll",closeMenu,true);
 window.addEventListener("resize",closeMenu);
@@ -160,12 +162,14 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  }
 
  // Right-click: files, drive cards and folder tiles get their own menu. Anywhere else keeps the browser menu.
+ // Capture phase: this runs before any other handler on the way down, so nothing in between can stop it.
  document.addEventListener("contextmenu",e=>{
-  const t=e.target;
+  const t=e.target instanceof Element?e.target:e.target.parentElement;
+  if(!t)return;
   const fileEl=t.closest("#files tr, #files .fcard");
   const cb=fileEl?.querySelector("input[data-sel]");
   const tile=t.closest("#browseBox .ftile[data-dir]");
-  const drive=t.closest("#folders .folder[data-k]");
+  const drive=t.closest("#folders .folder");
   if(!cb&&!tile&&!drive)return;
   e.preventDefault();
   if(cb){
@@ -179,6 +183,7 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
   }
   if(drive){
    const k=drive.dataset.k;
+   if(!k)return;
    const list=state.files.filter(f=>f.acc===k);
    return openMenu(e.clientX,e.clientY,[{label:`Download entire drive (${list.length})`,run:()=>downloadList(list,`drive ${nm(k)}`)}]);
   }
@@ -188,7 +193,7 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
    const list=state.files.filter(inDir);
    return openMenu(e.clientX,e.clientY,[{label:`Download folder ${dir.split("/").pop()} (${list.length})`,run:()=>downloadList(list,`folder ${dir.split("/").pop()}`)}]);
   }
- });
+ },true);
 }
 
 export function renderFiles(){
