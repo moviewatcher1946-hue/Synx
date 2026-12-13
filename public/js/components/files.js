@@ -130,7 +130,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu()});
 window.addEventListener("scroll",closeMenu,true);
 window.addEventListener("resize",closeMenu);
 
-// ---------- Panels (Properties, Share) ----------
+// ---------- Panels (Properties, Share, Rename) ----------
 // A centred panel with a title, a close button and a body. Closes with Close, a click outside, or Escape.
 function openPanel(title,bodyHtml,onReady){
  document.querySelector(".synx-panel")?.remove();
@@ -163,6 +163,42 @@ function fileProps(f){
  ];
  if(f.parts)rows.push(["Split across",`${f.parts.length} drives`]);
  return rows;
+}
+
+// Rename: a panel with the current name filled in. The name keeps its extension unless you change it.
+// A file split across drives can't be renamed in one step, so it is refused with a message.
+const RENAME_IN="height:36px;flex:1;min-width:0;padding:6px 10px;background:#272727;border:.8px solid #4d4d4d;color:#f0f0f0;font:14px/20px Inter,system-ui,sans-serif;";
+const RENAME_GO="display:inline-flex;align-items:center;height:36px;padding:6px 14px;background:#fff;border:0;color:#000;cursor:pointer;font:14px/20px Inter,system-ui,sans-serif;";
+function openRename(f){
+ if(f.parts)return say("This file is split across drives, so it can't be renamed here.",true);
+ const full=`${f.name}.${f.ext}`;
+ const body=`<div data-status style="min-height:20px;margin-bottom:10px;color:#b3b3b3;"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+   <input type="text" data-name value="${esc(full)}" maxlength="255" aria-label="New name" style="${RENAME_IN}">
+   <button type="button" data-save style="${RENAME_GO}">Rename</button>
+  </div>`;
+ openPanel("Rename",body,(root,close)=>{
+  const input=root.querySelector("[data-name]"),status=root.querySelector("[data-status]");
+  const say2=(msg,bad)=>{status.textContent=msg;status.style.color=bad?"#f0989e":"#b3b3b3"};
+  input.focus();input.select();
+  const save=async()=>{
+   const name=input.value.trim();
+   if(!name)return say2("Enter a name.",true);
+   if(name===full)return close();
+   if(state.demo)return say2("Demo mode: nothing was changed.",true);
+   say2("Renaming…");
+   try{
+    const r=await fetch("/api/files/rename",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({acc:f.acc,id:f.id,name})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||"Could not rename. Try again.");
+    close();
+    say(`Renamed to ${j.name||name}.`);
+    await refresh();
+   }catch(e){say2(e.message,true)}
+  };
+  root.querySelector("[data-save]").addEventListener("click",save);
+  input.addEventListener("keydown",e=>{if(e.key==="Enter")save()});
+ });
 }
 
 // Share: see who has access, add people by email (view or edit), turn link access on or off, and remove access.
@@ -306,6 +342,7 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
       {label:"Properties",run:()=>showProperties("Properties",fileProps(f))},
       {label:"Delete forever",danger:true,run:()=>deleteForever([f])}]
     :[{label:"Download",run:()=>onDownload(f)},
+      {label:"Rename",run:()=>openRename(f)},
       {label:"Share",run:()=>openShare(f)},
       {label:"Properties",run:()=>showProperties("Properties",fileProps(f))},
       {label:"Delete",danger:true,run:()=>setTrashed([f],true,"Moved to Trash:")}];
