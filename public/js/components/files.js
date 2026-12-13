@@ -117,6 +117,46 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu()});
 window.addEventListener("scroll",closeMenu,true);
 window.addEventListener("resize",closeMenu);
 
+// ---------- Properties ----------
+// A small panel with the details Synx already has. Closes with the Close button, a click outside, or Escape.
+function showProperties(title,rows){
+ document.querySelector(".props-panel")?.remove();
+ const panel=document.createElement("div");
+ panel.className="props-panel";
+ panel.setAttribute("role","dialog");
+ panel.setAttribute("aria-label","Properties");
+ panel.style.cssText="position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px;";
+ const body=rows.map(([k,v])=>`<tr><th style="text-align:left;padding:8px 12px 8px 0;font-weight:500;color:#b3b3b3;white-space:nowrap;vertical-align:top;">${esc(k)}</th><td style="padding:8px 0;color:#f0f0f0;word-break:break-word;">${esc(v)}</td></tr>`).join("");
+ panel.innerHTML=`<div style="width:min(520px,100%);max-height:80vh;overflow:auto;background:#0d0d0d;border:.8px solid #4d4d4d;padding:20px 22px;font:14px/20px Inter,system-ui,sans-serif;color:#e3e3e3;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><span style="font-size:16px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(title)}</span><button type="button" data-close style="background:none;border:0;color:#e3e3e3;cursor:pointer;padding:6px 10px;">Close</button></div><table style="width:100%;border-collapse:collapse;">${body}</table></div>`;
+ const close=()=>panel.remove();
+ panel.addEventListener("click",e=>{if(e.target===panel||e.target.closest("[data-close]"))close()});
+ document.addEventListener("keydown",function esc1(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",esc1)}});
+ document.body.appendChild(panel);
+}
+const fmtDate=d=>d?new Date(d).toLocaleString(undefined,{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"Unknown";
+function fileProps(f){
+ const split=!!f.parts;
+ const rows=[
+  ["Name",`${f.name}.${f.ext}`],
+  ["Type",`.${f.ext}`],
+  ["Size",f.size],
+  ["Modified",fmtDate(f.modified)],
+  ["Location",(f.path||"")?`${nm(f.acc)} / ${f.path}`:`${nm(f.acc)} / My Drive`],
+  ["Storage",f.src==="pool"?"Pooled across drives":"In Drive"],
+  ["Starred",f.starred?"Yes":"No"]
+ ];
+ if(split)rows.push(["Split across",`${f.parts.length} drives`]);
+ return rows;
+}
+
+// Share opens the file in Google Drive, where Drive's own Share dialog sets who can see it.
+// A file split across drives (pooled) has no single Drive file to share, so Share is not offered for it.
+function shareFile(f){
+ if(f.parts)return say("This file is split across drives, so it has no single Drive link. Open it from Drive to share a copy.",true);
+ window.open(`https://drive.google.com/file/d/${encodeURIComponent(f.id)}/view`,"_blank","noopener");
+ say("Opened in Google Drive. Use Share there to choose who can see it.");
+}
+
 export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  views("vP",false,v=>{state.listP=v;emit()});
  // Speed: wait 150 ms after the last keystroke before searching, so typing stays smooth on big drives.
@@ -176,8 +216,12 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
    const f=findFile(cb.dataset.sel);if(!f)return say("Could not find that file. Refresh the page and try again.",true);
    const trash=state.view==="Trash";
    const items=trash
-    ?[{label:"Restore",run:()=>setTrashed([f],false,"Restored")},{label:"Delete forever",danger:true,run:()=>deleteForever([f])}]
+    ?[{label:"Restore",run:()=>setTrashed([f],false,"Restored")},
+      {label:"Properties",run:()=>showProperties("Properties",fileProps(f))},
+      {label:"Delete forever",danger:true,run:()=>deleteForever([f])}]
     :[{label:"Download",run:()=>onDownload(f)},
+      {label:"Share",run:()=>shareFile(f)},
+      {label:"Properties",run:()=>showProperties("Properties",fileProps(f))},
       {label:"Delete",danger:true,run:()=>setTrashed([f],true,"Moved to Trash:")}];
    return openMenu(e.clientX,e.clientY,items);
   }
@@ -185,13 +229,32 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
    const k=drive.dataset.k;
    if(!k)return;
    const list=state.files.filter(f=>f.acc===k);
-   return openMenu(e.clientX,e.clientY,[{label:`Download entire drive (${list.length})`,run:()=>downloadList(list,`drive ${nm(k)}`)}]);
+   const acc=state.accounts.find(a=>a.k===k);
+   const used=list.reduce((s,f)=>s+(+f.gb||0),0);
+   return openMenu(e.clientX,e.clientY,[
+    {label:`Download entire drive (${list.length})`,run:()=>downloadList(list,`drive ${nm(k)}`)},
+    {label:"Properties",run:()=>showProperties(nm(k),[
+      ["Name",nm(k)],
+      ["Files",String(list.length)],
+      ["Used",`${used.toFixed(2)} GB of ${Math.round(acc?.limit||15)} GB`],
+      ["Storage","Google Drive account"]
+    ])}
+   ]);
   }
   if(tile){
    const k=state.accF,dir=tile.dataset.dir||"";
    const inDir=f=>f.acc===k&&((f.path||"")===dir||(f.path||"").startsWith(dir+"/"));
    const list=state.files.filter(inDir);
-   return openMenu(e.clientX,e.clientY,[{label:`Download folder ${dir.split("/").pop()} (${list.length})`,run:()=>downloadList(list,`folder ${dir.split("/").pop()}`)}]);
+   const used=list.reduce((s,f)=>s+(+f.gb||0),0);
+   return openMenu(e.clientX,e.clientY,[
+    {label:`Download folder ${dir.split("/").pop()} (${list.length})`,run:()=>downloadList(list,`folder ${dir.split("/").pop()}`)},
+    {label:"Properties",run:()=>showProperties(dir.split("/").pop(),[
+      ["Name",dir.split("/").pop()],
+      ["Location",`${nm(k)} / ${dir}`],
+      ["Files",String(list.length)],
+      ["Size",`${used.toFixed(2)} GB`]
+    ])}
+   ]);
   }
  },true);
 }
