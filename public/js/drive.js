@@ -1,11 +1,14 @@
 // Browser <-> Google Drive directly. The backend only hands out tokens and upload plans.
 // Speed design (see gate.js): adaptive parallel streams, accounts interleaved so every Google account works at once,
 // big requests (fewer round trips), streamed writes (low memory, smooth progress), stall watchdogs, jittered retries.
+// The numbers below come from the speed profile chosen in Settings (gentle, balanced or fast).
 import {api} from "./api.js";
 import {createGate,createMeter} from "./gate.js";
+import {prefs,speed} from "./preferences.js";
 const MiB=2**20,DRIVE="https://www.googleapis.com/drive/v3/files/";
+const S=speed();
 // Tunables. `chunk` must stay a multiple of 256 KiB (Drive requirement). Tests shrink these.
-export const tune={chunk:128*MiB,range:[8*MiB,64*MiB],writeBuf:4*MiB,stallMs:45000,backoffMs:1000};
+export const tune={chunk:S.chunkMiB*MiB,range:[8*MiB,64*MiB],writeBuf:S.writeMiB*MiB,stallMs:S.stallMs,backoffMs:1000};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const jitter=ms=>ms*(.6+Math.random()*.4);
 
@@ -24,7 +27,7 @@ export async function createFolder(dir){
 }
 
 // ---------- download ----------
-const dlGate=createGate({start:12,min:3,max:32});
+const dlGate=createGate(S.streams);
 async function httpError(r){
  const why=await r.json().then(j=>j?.error?.errors?.[0]?.reason||"").catch(()=>"");
  const e=new Error(r.status===404?"File not found in Drive (deleted or moved?)":`Google Drive returned ${r.status}${why?` (${why})`:""}`);
@@ -120,7 +123,7 @@ export async function download(file,onProgress){
 
 // ---------- upload ----------
 const MAX_TRIES=10,TERMINAL=[400,401,403,404,410];
-const upGate=createGate({start:12,min:3,max:32});let seq=0;
+const upGate=createGate(S.streams);let seq=0;
 // Google replies 308 with "Range: bytes=0-N" meaning bytes 0..N are stored.
 const stored=(r,fallback)=>{const m=/bytes=0-(\d+)/.exec(r.headers.get("Range")||"");return m?+m[1]+1:fallback};
 
@@ -184,9 +187,11 @@ async function uploadPart(p,file,prio,report){
 
 // Uploads one file. The server streams the plan (one line per part, each with its Drive session), so parts start
 // as soon as their session is ready instead of after the whole plan. `folder` is the path the file goes in.
+// The drive order and strategy from Settings are sent with the request.
 export async function upload(file,onProgress,folder=""){
  const parts=[];let count=-1;
- await api.planStream({name:file.name,size:file.size,mime:file.type||"application/octet-stream",folder},
+ const p=prefs();
+ await api.planStream({name:file.name,size:file.size,mime:file.type||"application/octet-stream",folder,strategy:p.uploadStrategy,order:p.uploadOrder},
   h=>{count=h.count},
   (i,part)=>{parts[i]=part});
  if(count<0||parts.length!==count||parts.some(p=>!p))throw new Error("Upload plan incomplete. Try again.");
