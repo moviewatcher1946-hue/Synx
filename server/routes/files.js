@@ -1,6 +1,6 @@
 import {Router} from "express";import {requireAuth} from "../middleware/auth.js";
 import * as G from "../services/google.js";import * as store from "../services/store.js";import {getOverview,clearOverview} from "../services/overviewCache.js";
-import {folderPaths} from "../services/overview.js";
+import {folderPaths} from "../services/overview.js";import {renameFile} from "../services/rename.js";
 const GB=2**30;
 const r=Router();
 const ID=/^[A-Za-z0-9_-]{5,200}$/;
@@ -26,6 +26,18 @@ r.post("/files/delete",requireAuth,async(req,res)=>{
  const parts=req.body?.parts;
  if(!Array.isArray(parts)||!parts.length||parts.length>50||parts.some(p=>typeof p.acc!=="string"||typeof p.id!=="string"))return res.status(400).json({error:"Invalid request"});
  try{for(const p of parts){const a=await store.get(p.acc);if(!a)return res.status(404).json({error:"Unknown account"});await G.remove(a,p.id)}res.json({ok:true})}
+ catch(e){res.status(502).json({error:e.message})}
+});
+// Rename one file. The name includes the extension. Slashes and control characters are refused, since Drive names are plain text.
+r.post("/files/rename",requireAuth,async(req,res)=>{
+ clearOverview();
+ const {acc,id,name}=req.body||{};
+ const clean=typeof name==="string"?name.trim():"";
+ if(typeof acc!=="string"||typeof id!=="string"||!ID.test(id))return res.status(400).json({error:"Invalid request"});
+ if(!clean||clean.length>255||/[\/\\\u0000-\u001f]/.test(clean))return res.status(400).json({error:"Enter a valid name (no slashes or control characters)."});
+ try{const a=await store.get(acc);if(!a)return res.status(404).json({error:"Unknown account"});
+  const out=await renameFile(a,id,clean);
+  res.json({ok:true,name:out.name})}
  catch(e){res.status(502).json({error:e.message})}
 });
 // Sharing. The file must belong to one of the user's own drives (the account is looked up by its stored key).
