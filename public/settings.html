@@ -15,8 +15,10 @@
     <div class="grp">Settings</div>
     <button type="button" class="on" data-jump="refresh">Refresh</button>
     <button type="button" data-jump="files">Files</button>
-    <button type="button" data-jump="safety">Safety</button>
     <button type="button" data-jump="drives">Drives</button>
+    <button type="button" data-jump="performance">Performance</button>
+    <button type="button" data-jump="safety">Safety</button>
+    <button type="button" data-jump="account">Account</button>
     <button type="button" data-jump="data">Data and privacy</button>
     <button type="button" data-jump="help">Keyboard shortcuts</button>
     <button type="button" data-jump="danger">Reset and sign out</button>
@@ -86,6 +88,58 @@
         </div>
       </section>
 
+      <section class="sec" id="drives">
+        <header>
+          <h2>Drives</h2>
+          <p>How your drive cards are ordered and marked, and which drives appear on the dashboard.</p>
+        </header>
+        <div class="row">
+          <div><div class="lbl">Order drives by</div><div class="desc">The order of the drive cards on the dashboard.</div></div>
+          <div class="seg" role="radiogroup" aria-label="Order drives by">
+            <button type="button" role="radio" data-seg="sortDrives" data-val="name" aria-checked="false">Name</button>
+            <button type="button" role="radio" data-seg="sortDrives" data-val="used" aria-checked="false">Most used</button>
+            <button type="button" role="radio" data-seg="sortDrives" data-val="free" aria-checked="false">Most free</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><div class="lbl">Warn when a drive is almost full</div><div class="desc">Adds an "Almost full" note under the drive's numbers.</div></div>
+          <button type="button" class="toggle" role="switch" data-toggle="warnStorage" aria-checked="true" aria-label="Warn when a drive is almost full"></button>
+        </div>
+        <div class="row">
+          <div><div class="lbl">Warning level</div><div class="desc">The point at which a drive counts as almost full.</div></div>
+          <div class="seg" role="radiogroup" aria-label="Warning level">
+            <button type="button" role="radio" data-seg="warnAt" data-val="70" aria-checked="false">70%</button>
+            <button type="button" role="radio" data-seg="warnAt" data-val="80" aria-checked="false">80%</button>
+            <button type="button" role="radio" data-seg="warnAt" data-val="90" aria-checked="false">90%</button>
+            <button type="button" role="radio" data-seg="warnAt" data-val="95" aria-checked="false">95%</button>
+          </div>
+        </div>
+        <div class="row" style="display:block;">
+          <div class="lbl">Show on the dashboard</div>
+          <div class="desc" style="margin-bottom:10px;">Turn a drive off to hide its card. Its files stay in your Google Drive, and you can show it again any time.</div>
+          <div id="driveList" class="drive-list"><div class="desc">Loading your drives…</div></div>
+        </div>
+        <div class="row">
+          <div><div class="lbl">Connect a Google account</div><div class="desc">Adds another drive to your pool.</div></div>
+          <a class="btn go" href="/api/accounts/connect">Connect account</a>
+        </div>
+      </section>
+
+      <section class="sec" id="performance">
+        <header>
+          <h2>Performance</h2>
+          <p>Trade a little polish for speed, or the other way round.</p>
+        </header>
+        <div class="row">
+          <div><div class="lbl">Reduce motion</div><div class="desc">Turns off animations and transitions. "Follow my computer" uses your system setting.</div></div>
+          <div class="seg" role="radiogroup" aria-label="Reduce motion">
+            <button type="button" role="radio" data-seg="reduceMotion" data-val="system" aria-checked="false">Follow computer</button>
+            <button type="button" role="radio" data-seg="reduceMotion" data-val="on" aria-checked="false">On</button>
+            <button type="button" role="radio" data-seg="reduceMotion" data-val="off" aria-checked="false">Off</button>
+          </div>
+        </div>
+      </section>
+
       <section class="sec" id="safety">
         <header>
           <h2>Safety</h2>
@@ -101,15 +155,11 @@
         </div>
       </section>
 
-      <section class="sec" id="drives">
+      <section class="sec" id="account">
         <header>
-          <h2>Drives</h2>
-          <p>Connect another Google account, or review what Synx can access.</p>
+          <h2>Account</h2>
+          <p>Google access for your connected drives.</p>
         </header>
-        <div class="row">
-          <div><div class="lbl">Connect a Google account</div><div class="desc">Adds another drive to your pool.</div></div>
-          <a class="btn go" href="/api/accounts/connect">Connect account</a>
-        </div>
         <div class="row">
           <div><div class="lbl">Google access</div><div class="desc">See and remove the permissions you have given Google.</div></div>
           <a class="btn" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Open Google settings</a>
