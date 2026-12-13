@@ -187,11 +187,11 @@ async function uploadPart(p,file,prio,report){
 
 // Uploads one file. The server streams the plan (one line per part, each with its Drive session), so parts start
 // as soon as their session is ready instead of after the whole plan. `folder` is the path the file goes in.
-// The drive order and strategy from Settings are sent with the request.
-export async function upload(file,onProgress,folder=""){
+// `target` (optional) is a drive key: the whole file goes on that drive. Otherwise the drive order from Settings is used.
+export async function upload(file,onProgress,folder="",target=null){
  const parts=[];let count=-1;
  const p=prefs();
- await api.planStream({name:file.name,size:file.size,mime:file.type||"application/octet-stream",folder,strategy:p.uploadStrategy,order:p.uploadOrder},
+ await api.planStream({name:file.name,size:file.size,mime:file.type||"application/octet-stream",folder,target,strategy:p.uploadStrategy,order:p.uploadOrder},
   h=>{count=h.count},
   (i,part)=>{parts[i]=part});
  if(count<0||parts.length!==count||parts.some(p=>!p))throw new Error("Upload plan incomplete. Try again.");
