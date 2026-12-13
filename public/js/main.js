@@ -11,10 +11,17 @@ import {initAssistant} from "./components/assistant.js";
 import {initPlayer,openPlayer} from "./player.js";
 import {openPreview,initPreview} from "./preview.js";
 import {initMotion} from "./motion.js";
-import {prefs,onPrefs} from "./preferences.js";
+import {prefs,onPrefs,motionReduced} from "./preferences.js";
 
 const bot=initAssistant();
 initNav(bot.open);initFolders();initUploader();initPlayer();initPreview();initMotion();
+
+// Reduce motion: the Settings choice ("on", "off", or follow the computer) decides whether the page's animations run.
+// The class lives on <html>, and the stylesheet turns animations off while it is there.
+function applyMotion(){document.documentElement.classList.toggle("reduce-motion",motionReduced())}
+applyMotion();
+onPrefs(applyMotion);
+matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change",applyMotion);
 
 // Delete on one file: move it to Trash, or delete it forever when it is already in Trash.
 // Same API calls as the bulk Delete in files.js. It does not open the assistant.
