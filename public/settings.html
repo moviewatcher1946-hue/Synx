@@ -12,15 +12,15 @@
 <div class="page">
   <aside class="side">
     <div class="brand"><svg viewBox="0 0 2000 2000" role="img" aria-label="Synx logo"><path fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg>Synx</div>
-    <div class="grp">Account</div>
-    <button type="button" class="on" data-jump="general">General</button>
+    <div class="grp">Settings</div>
+    <button type="button" class="on" data-jump="refresh">Refresh</button>
+    <button type="button" data-jump="files">Files</button>
+    <button type="button" data-jump="safety">Safety</button>
     <button type="button" data-jump="drives">Drives</button>
     <button type="button" data-jump="data">Data and privacy</button>
-    <div class="grp">Help</div>
     <button type="button" data-jump="help">Keyboard shortcuts</button>
-    <div class="grp">Danger zone</div>
     <button type="button" data-jump="danger">Reset and sign out</button>
-    <a class="back" href="/">← Back to Synx</a>
+    <a class="sb-back" href="/">Back</a>
   </aside>
 
   <main>
@@ -29,7 +29,7 @@
       <p class="lead">Choices for this browser, and your account. Changes save as soon as you make them.</p>
       <p id="status" class="status" role="status" aria-live="polite"></p>
 
-      <section class="sec" id="general">
+      <section class="sec" id="refresh">
         <header>
           <h2>Refresh</h2>
           <p>How often Synx reloads your drives while this page is open. Each reload downloads the full file list, so a longer interval uses less bandwidth.</p>
@@ -37,18 +37,52 @@
         <div class="row">
           <div>
             <div class="lbl">Refresh schedule</div>
-            <div class="desc">Applies to the dashboard. Also refreshes when you come back to the tab.</div>
+            <div class="desc">Applies to the dashboard. It also refreshes when you come back to the tab.</div>
           </div>
-          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+          <div class="ctl">
             <div class="seg" role="radiogroup" aria-label="Refresh schedule">
-              <button type="button" role="radio" data-refresh="0" aria-checked="false">Manual</button>
-              <button type="button" role="radio" data-refresh="5" aria-checked="false">5 min</button>
-              <button type="button" role="radio" data-refresh="15" aria-checked="false">15 min</button>
-              <button type="button" role="radio" data-refresh="30" aria-checked="false">30 min</button>
-              <button type="button" role="radio" data-refresh="60" aria-checked="false">1 hour</button>
+              <button type="button" role="radio" data-seg="refreshMinutes" data-val="0" aria-checked="false">Manual</button>
+              <button type="button" role="radio" data-seg="refreshMinutes" data-val="5" aria-checked="false">5 min</button>
+              <button type="button" role="radio" data-seg="refreshMinutes" data-val="15" aria-checked="false">15 min</button>
+              <button type="button" role="radio" data-seg="refreshMinutes" data-val="30" aria-checked="false">30 min</button>
+              <button type="button" role="radio" data-seg="refreshMinutes" data-val="60" aria-checked="false">1 hour</button>
             </div>
             <span class="val" id="refreshVal"></span>
           </div>
+        </div>
+      </section>
+
+      <section class="sec" id="files">
+        <header>
+          <h2>Files</h2>
+          <p>How the file list looks and what happens when you act on a file.</p>
+        </header>
+        <div class="row">
+          <div><div class="lbl">Default view</div><div class="desc">Grid or list, when you open a folder.</div></div>
+          <div class="seg" role="radiogroup" aria-label="Default view">
+            <button type="button" role="radio" data-seg="defaultView" data-val="grid" aria-checked="false">Grid</button>
+            <button type="button" role="radio" data-seg="defaultView" data-val="list" aria-checked="false">List</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><div class="lbl">Sort files by</div><div class="desc">Used on the dashboard when a folder is open, and when searching.</div></div>
+          <div class="seg" role="radiogroup" aria-label="Sort files by">
+            <button type="button" role="radio" data-seg="sortFiles" data-val="size" aria-checked="false">Size</button>
+            <button type="button" role="radio" data-seg="sortFiles" data-val="name" aria-checked="false">Name</button>
+            <button type="button" role="radio" data-seg="sortFiles" data-val="modified" aria-checked="false">Newest</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><div class="lbl">Double-click a file</div><div class="desc">What happens when you double-click a file in the list.</div></div>
+          <div class="seg" role="radiogroup" aria-label="Double-click action">
+            <button type="button" role="radio" data-seg="doubleClick" data-val="preview" aria-checked="false">Preview</button>
+            <button type="button" role="radio" data-seg="doubleClick" data-val="download" aria-checked="false">Download</button>
+            <button type="button" role="radio" data-seg="doubleClick" data-val="none" aria-checked="false">Nothing</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><div class="lbl">Show files split across drives</div><div class="desc">Pooled files are large files stored in pieces on several drives. Turn this off to hide them.</div></div>
+          <button type="button" class="toggle" role="switch" data-toggle="showPooled" aria-checked="true" aria-label="Show files split across drives"></button>
         </div>
       </section>
 
@@ -58,11 +92,12 @@
           <p>Guards against changes you did not mean to make.</p>
         </header>
         <div class="row">
-          <div>
-            <div class="lbl">Confirm before moving to Trash</div>
-            <div class="desc">Ask before a file is moved to Trash from the menu. Permanent deletes always ask.</div>
-          </div>
-          <button type="button" class="toggle" id="confirmTrash" role="switch" aria-checked="true" aria-label="Confirm before moving to Trash"></button>
+          <div><div class="lbl">Confirm before moving to Trash</div><div class="desc">Ask before a file is moved to Trash. Permanent deletes always ask.</div></div>
+          <button type="button" class="toggle" role="switch" data-toggle="confirmTrash" aria-checked="true" aria-label="Confirm before moving to Trash"></button>
+        </div>
+        <div class="row">
+          <div><div class="lbl">Confirm before downloading a whole folder or drive</div><div class="desc">Shows the file count and total size first.</div></div>
+          <button type="button" class="toggle" role="switch" data-toggle="confirmDownloadMany" aria-checked="true" aria-label="Confirm before downloading a folder or drive"></button>
         </div>
       </section>
 
