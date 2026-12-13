@@ -6,8 +6,11 @@ const allFiles=()=>[...state.files,...state.viewFiles];
 // Find a file by the id stored in the page. Ids are compared as text, because the page stores them as text
 // (dataset values are always strings), and a numeric id would never match with ===.
 const findFile=id=>allFiles().find(x=>String(x.id)===String(id));
-// How many files the list draws at once. Thousands of cards make the page slow. Chosen in Settings > Files > Page size.
-const limit=()=>prefs().pageSize||300;
+// How many files each page draws. Chosen in Settings > Files > Files per page. Nothing is hidden: "Load more" adds the next page.
+const pageSize=()=>prefs().pageSize||300;
+// How many pages are open for the current view. Resets when the folder, search or filter changes.
+let pages=1,pageKey="";
+const viewKey=()=>[state.view,state.accF,state.dir||"",state.q,state.src].join("|");
 
 // Sort order chosen in Settings. "size" is the default (biggest first).
 function sortBy(L){
@@ -17,7 +20,7 @@ function sortBy(L){
  return L.sort((a,b)=>b.gb-a.gb);
 }
 
-// The list shown on the current page.
+// The list shown on the current page (every file that matches, before paging).
 function visibleList(){
  const v=state.view;let L;
  // Overview: with something typed in the search box, search every drive and folder.
@@ -31,8 +34,8 @@ function visibleList(){
  if(!prefs().showPooled)L=L.filter(f=>f.src!=="pool");
  return L.filter(f=>(state.src==="all"||f.src===state.src)&&(f.name+"."+f.ext).toLowerCase().includes(state.q));
 }
-// The files actually drawn on screen (the first page of the list).
-const shownList=()=>visibleList().slice(0,limit());
+// The files drawn so far: every page opened up to now.
+const shownList=()=>visibleList().slice(0,pages*pageSize());
 
 async function refresh(){await load();if(state.view==="Shared"||state.view==="Trash")await loadView(state.view);else emit()}
 const chunksOf=parts=>{const out=[];for(let i=0;i<parts.length;i+=50)out.push(parts.slice(i,i+50));return out};
@@ -248,6 +251,7 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
   state.dir=d.dataset.dir||"";state.selected=new Set();emit();
  });
  $("files").onclick=e=>{
+  if(e.target.closest("[data-more]")){pages++;return emit()}
   const cb=e.target.closest("input[data-sel]");
   if(cb){cb.checked?state.selected.add(String(cb.dataset.sel)):state.selected.delete(String(cb.dataset.sel));emit();return}
  };
@@ -263,7 +267,7 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  $("bulk").onclick=e=>{
   const b=e.target.closest("button[data-bulk]");if(!b)return;
   const k=b.dataset.bulk,chosen=allFiles().filter(f=>state.selected.has(String(f.id)));
-  // Select all only selects the files that are shown, never files hidden by the page size.
+  // Select all picks every file drawn so far. "Load more" adds the next page first.
   if(k==="all"){state.selected=new Set(shownList().map(f=>String(f.id)));state.pendingBulk=null;return emit()}
   if(k==="clear"){state.selected=new Set();state.pendingBulk=null;return emit()}
   if(k==="cancel"){state.pendingBulk=null;return emit()}
@@ -360,13 +364,16 @@ export function renderFiles(){
  if(state.browseAcc!==sel){state.browseAcc=sel;state.dir=""}
  const folderKey=sel+"|"+(state.dir||"");
  if(folderKey!==lastFolderKey){lastFolderKey=folderKey;state.listP=prefs().defaultView==="list"}
+ // Each new folder, search or filter starts again from the first page.
+ if(viewKey()!==pageKey){pageKey=viewKey();pages=1}
  $("filesTitle").textContent=searching?"Search results (all drives)":(overview?`Files in ${nm(sel)}`:v);
  if(overview&&sel&&!searching)renderBrowse(sel);else{const b=$("browseBox");if(b)b.hidden=true}
- const all=visibleList(),L=all.slice(0,limit());
+ const all=visibleList(),n=pages*pageSize(),L=all.slice(0,n);
  renderBulk(L);
  const empty=state.viewErr&&!overview?state.viewErr:(EMPTY[v]||(overview?(searching?"No files match your search.":"Nothing in this folder."):"No files match."));
  if(!L.length){$("files").className="files";$("files").innerHTML=`<div class="empty">${esc(empty)}</div>`;return}
- const more=all.length>limit()?`<div class="empty" style="grid-column:1/-1">Showing the first ${limit()} of ${all.length.toLocaleString()} files. Type in the search box to narrow the list.</div>`:"";
+ const left=all.length-L.length;
+ const more=left>0?`<div class="empty" style="grid-column:1/-1"><div style="margin-bottom:10px;">Showing ${L.length.toLocaleString()} of ${all.length.toLocaleString()} files.</div><button type="button" class="btn" data-more>Load ${Math.min(left,pageSize()).toLocaleString()} more</button></div>`:"";
  if(state.listP){$("files").className="files list";$("files").innerHTML=table(L)+more;return}
  $("files").className="files";
  $("files").innerHTML=L.map(card).join("")+more;
