@@ -6,66 +6,122 @@
 <meta name="robots" content="noindex">
 <title>Settings · Synx</title>
 <link rel="stylesheet" href="/css/render.css">
-<link rel="stylesheet" href="/css/render-motion.css">
+<link rel="stylesheet" href="/css/settings.css">
 </head>
 <body>
-<div class="app">
-  <div class="side">
-    <div class="brand"><span class="logo"><svg class="synx-mark" viewBox="0 0 2000 2000" role="img" aria-label="Synx logo"><path fill="currentColor" fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg></span>Synx</div>
-    <div class="sxhead">Navigate</div>
-    <nav>
-      <button type="button" data-go="/">Dashboard</button>
-      <button type="button" class="on" data-go="/settings.html">Settings</button>
-      <button type="button" data-go="/settings.html#help">Help</button>
-    </nav>
-    <div class="grow"></div>
-    <div class="legal"><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a></div>
-  </div>
+<div class="page">
+  <aside class="side">
+    <div class="brand"><svg viewBox="0 0 2000 2000" role="img" aria-label="Synx logo"><path fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg>Synx</div>
+    <div class="grp">Account</div>
+    <button type="button" class="on" data-jump="general">General</button>
+    <button type="button" data-jump="drives">Drives</button>
+    <button type="button" data-jump="data">Data and privacy</button>
+    <div class="grp">Help</div>
+    <button type="button" data-jump="help">Keyboard shortcuts</button>
+    <div class="grp">Danger zone</div>
+    <button type="button" data-jump="danger">Reset and sign out</button>
+    <a class="back" href="/">← Back to Synx</a>
+  </aside>
+
   <main>
-    <header class="top"><h1>Settings</h1><p>Your account, connected drives and how Synx behaves.</p></header>
+    <div class="wrap">
+      <h1>Settings</h1>
+      <p class="lead">Choices for this browser, and your account. Changes save as soon as you make them.</p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
 
-    <section class="sec-block" id="account">
-      <h2>Account</h2>
-      <p class="sub2">You are signed in to Synx. Signing out only ends this browser session; your drives stay connected.</p>
-      <div class="actions-row">
-        <button class="btn" id="signOut" type="button">Sign out</button>
-      </div>
-      <p id="accountNote" class="pvnote" role="status"></p>
-    </section>
+      <section class="sec" id="general">
+        <header>
+          <h2>Refresh</h2>
+          <p>How often Synx reloads your drives while this page is open. Each reload downloads the full file list, so a longer interval uses less bandwidth.</p>
+        </header>
+        <div class="row">
+          <div>
+            <div class="lbl">Refresh schedule</div>
+            <div class="desc">Applies to the dashboard. Also refreshes when you come back to the tab.</div>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+            <div class="seg" role="radiogroup" aria-label="Refresh schedule">
+              <button type="button" role="radio" data-refresh="0" aria-checked="false">Manual</button>
+              <button type="button" role="radio" data-refresh="5" aria-checked="false">5 min</button>
+              <button type="button" role="radio" data-refresh="15" aria-checked="false">15 min</button>
+              <button type="button" role="radio" data-refresh="30" aria-checked="false">30 min</button>
+              <button type="button" role="radio" data-refresh="60" aria-checked="false">1 hour</button>
+            </div>
+            <span class="val" id="refreshVal"></span>
+          </div>
+        </div>
+      </section>
 
-    <section class="sec-block" id="drives">
-      <h2>Drives</h2>
-      <p class="sub2">Connect another Google account, or manage what Synx can access.</p>
-      <div class="actions-row">
-        <a class="btn go" href="/api/accounts/connect">Connect account</a>
-        <a class="btn" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Manage Google access</a>
-      </div>
-    </section>
+      <section class="sec" id="safety">
+        <header>
+          <h2>Safety</h2>
+          <p>Guards against changes you did not mean to make.</p>
+        </header>
+        <div class="row">
+          <div>
+            <div class="lbl">Confirm before moving to Trash</div>
+            <div class="desc">Ask before a file is moved to Trash from the menu. Permanent deletes always ask.</div>
+          </div>
+          <button type="button" class="toggle" id="confirmTrash" role="switch" aria-checked="true" aria-label="Confirm before moving to Trash"></button>
+        </div>
+      </section>
 
-    <section class="sec-block" id="data">
-      <h2>Your data</h2>
-      <p class="sub2">Synx stores only your account details and sign-in information. File contents are never stored on the server.</p>
-      <div class="actions-row">
-        <a class="btn" href="mailto:recursor13@gmail.com?subject=Delete%20my%20Synx%20account%20details">Request deletion of account details</a>
-        <a class="btn ghost" href="/privacy.html">Privacy policy</a>
-      </div>
-    </section>
+      <section class="sec" id="drives">
+        <header>
+          <h2>Drives</h2>
+          <p>Connect another Google account, or review what Synx can access.</p>
+        </header>
+        <div class="row">
+          <div><div class="lbl">Connect a Google account</div><div class="desc">Adds another drive to your pool.</div></div>
+          <a class="btn go" href="/api/accounts/connect">Connect account</a>
+        </div>
+        <div class="row">
+          <div><div class="lbl">Google access</div><div class="desc">See and remove the permissions you have given Google.</div></div>
+          <a class="btn" href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Open Google settings</a>
+        </div>
+      </section>
 
-    <section class="sec-block" id="help">
-      <h2>Help</h2>
-      <p class="sub2">Keyboard shortcuts</p>
-      <div class="ftab-wrap">
-        <table class="ftab">
-          <tbody>
-            <tr><td><kbd>/</kbd></td><td>Jump to search</td></tr>
-            <tr><td><kbd>Esc</kbd></td><td>Close the top layer or clear the selection</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="sub2">Downloads and playback go straight between your browser and Google Drive. Synx does not carry the file data.</p>
-    </section>
+      <section class="sec" id="data">
+        <header>
+          <h2>Data and privacy</h2>
+          <p>Synx stores only your account details and sign-in information. File contents are never stored on the server.</p>
+        </header>
+        <div class="row">
+          <div><div class="lbl">Privacy policy</div><div class="desc">What Synx stores, and why.</div></div>
+          <a class="btn" href="/privacy.html">View</a>
+        </div>
+        <div class="row">
+          <div><div class="lbl">Delete my account details</div><div class="desc">Sends a request to remove the account details Synx stores.</div></div>
+          <a class="btn" href="mailto:recursor13@gmail.com?subject=Delete%20my%20Synx%20account%20details">Send request</a>
+        </div>
+      </section>
+
+      <section class="sec" id="help">
+        <header>
+          <h2>Keyboard shortcuts</h2>
+          <p>Work faster from the keyboard.</p>
+        </header>
+        <div class="row"><div class="lbl">Jump to search</div><kbd>/</kbd></div>
+        <div class="row"><div class="lbl">Close the top layer, or clear the selection</div><kbd>Esc</kbd></div>
+      </section>
+
+      <section class="sec danger" id="danger">
+        <header>
+          <h2>Reset and sign out</h2>
+          <p>These actions don't delete any files or disconnect your drives.</p>
+        </header>
+        <div class="row">
+          <div><div class="lbl">Reset settings in this browser</div><div class="desc">Returns every setting on this page to its default.</div></div>
+          <button type="button" class="btn red" id="resetPrefs">Reset settings</button>
+        </div>
+        <div class="row">
+          <div><div class="lbl">Sign out</div><div class="desc">Ends this browser's session. Your drives stay connected.</div></div>
+          <button type="button" class="btn solid-red" id="signOut">Sign out</button>
+        </div>
+      </section>
+    </div>
   </main>
 </div>
-<script src="/js/settings.js" defer></script>
+<script type="module" src="/js/preferences-page.js"></script>
 </body>
 </html>
