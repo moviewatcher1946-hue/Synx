@@ -11,6 +11,7 @@ import {initAssistant} from "./components/assistant.js";
 import {initPlayer,openPlayer} from "./player.js";
 import {openPreview,initPreview} from "./preview.js";
 import {initMotion} from "./motion.js";
+import {prefs,onPrefs} from "./preferences.js";
 
 const bot=initAssistant();
 initNav(bot.open);initFolders();initUploader();initPlayer();initPreview();initMotion();
@@ -21,6 +22,7 @@ async function deleteOne(f){
  if(state.demo)return say("Demo mode: nothing was changed.");
  const trash=state.view==="Trash";
  if(trash&&!confirm(`Delete "${f.name}.${f.ext}" forever? This cannot be undone.`))return;
+ if(!trash&&prefs().confirmTrash&&!confirm(`Move "${f.name}.${f.ext}" to Trash?`))return;
  const parts=(f.parts||[{acc:f.acc,id:f.id}]).map(p=>({acc:p.acc,id:p.id}));
  say(trash?"Deleting forever…":"Moving to Trash…");
  try{
@@ -64,17 +66,22 @@ addEventListener("keydown",e=>{
  }
 });
 
-// Continuous updates: refresh the dashboard every 5 minutes while the tab is open and visible.
-// Each refresh re-downloads the full file list for every drive, so this is kept infrequent to save bandwidth.
-// Skipped while you are renaming a drive, so the rename box is not wiped out.
-const REFRESH_MS=300000;
-let refreshing=false;
+// Continuous updates: refresh the dashboard while the tab is open and visible, at the interval chosen in Settings.
+// Each refresh re-downloads the full file list for every drive, so the default is every 5 minutes.
+// 0 means manual only. Skipped while you are renaming a drive, so the rename box is not wiped out.
+let timer=null,refreshing=false;
 async function refreshLive(){
  if(refreshing||document.visibilityState!=="visible"||state.demo||state.renaming)return;
  refreshing=true;
  try{await load()}finally{refreshing=false}
 }
-setInterval(refreshLive,REFRESH_MS);
+function scheduleRefresh(){
+ if(timer)clearInterval(timer);
+ const mins=prefs().refreshMinutes;
+ timer=mins>0?setInterval(refreshLive,mins*60000):null;
+}
+scheduleRefresh();
+onPrefs(scheduleRefresh);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshLive()});
 
 // Starting up: load the drives. load() falls back to sample data when the server can't be reached,
