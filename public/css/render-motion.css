@@ -50,3 +50,6 @@
 
 /* Folder placeholders while accounts load */
 .folder.skel{min-height:112px;pointer-events:none;animation:pulse 2s cubic-bezier(.4,0,.6,1) infinite}
+
+/* Settings > Performance > Reduce motion: "on" adds this class to <html>, which switches every animation and transition off. */
+.reduce-motion *,.reduce-motion *::before,.reduce-motion *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
