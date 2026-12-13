@@ -16,12 +16,19 @@ r.post("/upload/plan",requireAuth,async(req,res)=>{
  let segs;
  try{segs=folders.cleanDir(req.body?.folder)}catch(e){return res.status(e.status||400).json({error:e.message})}
  if(typeof name!=="string"||!name||name.length>255||!Number.isInteger(size)||size<=0)return res.status(400).json({error:"Invalid file"});
- // "priority" tries drives in the order the user set; "spread" (the default) uses the drives with the most room.
+ // "target" puts the whole file on one drive (used by Move). "priority" tries drives in the order the user set; "spread" (the default) uses the drives with the most room.
+ const target=typeof req.body?.target==="string"?req.body.target:null;
  const priority=req.body?.strategy==="priority";
  try{
-  const accs=priority?ordered(await store.list(),req.body?.order):await store.list();
+  let accs=await store.list();
+  if(target){
+   accs=accs.filter(a=>a.k===target);
+   if(!accs.length)return res.status(404).json({error:"Unknown drive"});
+  }else if(priority){
+   accs=ordered(accs,req.body?.order);
+  }
   const plan=await space.plan(accs,size,planParts);
-  if(!plan)return res.status(413).json({error:"Not enough free space across your accounts."});
+  if(!plan)return res.status(413).json({error:target?"That drive doesn't have enough free space for this file.":"Not enough free space across your accounts."});
   const pooled=plan.length>1;
   if(pooled&&Buffer.byteLength(name)>MAX_PROP)return res.status(400).json({error:"This file would be split, and its name is too long to store. Shorten the name."});
   const id=crypto.randomUUID();let off=0;
