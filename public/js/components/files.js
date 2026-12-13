@@ -2,6 +2,9 @@ import {$,esc,say} from "../utils.js";import {EXT} from "../config.js";import {s
 
 const EMPTY={Recent:"No files yet.",Favorites:"No starred files. Star a file in Drive and it shows up here.",Shared:"Nothing you own is shared right now.",Trash:"Trash is empty."};
 const allFiles=()=>[...state.files,...state.viewFiles];
+// Find a file by the id stored in the page. Ids are compared as text, because the page stores them as text
+// (dataset values are always strings), and a numeric id would never match with ===.
+const findFile=id=>allFiles().find(x=>String(x.id)===String(id));
 // Speed: draw at most this many files at once. Thousands of cards make the page slow.
 const LIMIT=300;
 
@@ -31,7 +34,7 @@ async function setTrashed(list,trashed,msg){
  say(trashed?"Moving to Trash…":"Restoring…");
  try{await Promise.all(chunksOf(parts).map(c=>api.setTrashed(c,trashed)));say(`${msg} ${list.length} file${list.length>1?"s":""}.`)}
  catch(e){say(e.message,true)}
- state.selected=new Set([...state.selected].filter(id=>!list.some(f=>f.id===id)));
+ state.selected=new Set([...state.selected].filter(id=>!list.some(f=>String(f.id)===String(id))));
  await refresh();
 }
 async function deleteForever(list){
@@ -40,7 +43,7 @@ async function deleteForever(list){
  say("Deleting forever…");
  try{await Promise.all(chunksOf(parts).map(c=>api.remove(c)));say(`Deleted ${list.length} file${list.length>1?"s":""} forever.`)}
  catch(e){say(e.message,true)}
- state.selected=new Set([...state.selected].filter(id=>!list.some(f=>f.id===id)));
+ state.selected=new Set([...state.selected].filter(id=>!list.some(f=>String(f.id)===String(id))));
  await refresh();
 }
 
@@ -76,14 +79,14 @@ function renderBrowse(sel){
 
 // Files are selected with the checkbox, opened by double-click, and acted on from the right-click menu.
 function card(f,i){
- const [l,c]=EXT[f.ext]||["F","#666"],on=state.selected.has(f.id);
+ const [l,c]=EXT[f.ext]||["F","#666"],on=state.selected.has(String(f.id));
  const id=esc(f.id);
  return `<div class="fcard glass${on?" picked":""}" style="--i:${i};--c:${c}" data-id="${id}"><label class="pick"><input type="checkbox" data-sel="${id}" ${on?"checked":""} aria-label="Select ${esc(f.name)}"></label><div class="fh"><span class="ic" style="background:${c}">${l}</span><div class="fi"><div class="fn">${esc(f.name)}</div><div class="fe">.${esc(f.ext)}</div></div></div><div class="fm"><span class="${f.src==="pool"?"pool":""}">${f.src==="pool"?"Pooled":"In Drive"}</span><span class="num">${esc(f.size)}</span><span>${esc(nm(f.acc))}</span></div></div>`;
 }
 
 // Drive-style list: one row per file with Name, Owner (drive), Modified and Size columns.
 function row(f){
- const [l,c]=EXT[f.ext]||["F","#666"],on=state.selected.has(f.id);
+ const [l,c]=EXT[f.ext]||["F","#666"],on=state.selected.has(String(f.id));
  const id=esc(f.id);
  const date=f.modified?new Date(f.modified).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}):"";
  return `<tr class="${on?"picked":""}" data-id="${id}"><td class="tc-name"><label class="tc-pick"><input type="checkbox" data-sel="${id}" ${on?"checked":""} aria-label="Select ${esc(f.name)}"></label><span class="ic" style="background:${c}">${l}</span><span class="tc-fn" title="${esc(f.name)}.${esc(f.ext)}">${esc(f.name)}<em>.${esc(f.ext)}</em></span></td><td title="${esc(nm(f.acc))}">${esc(nm(f.acc))}</td><td>${esc(date)}</td><td class="num">${esc(f.size)}</td></tr>`;
@@ -125,19 +128,19 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  });
  $("files").onclick=e=>{
   const cb=e.target.closest("input[data-sel]");
-  if(cb){cb.checked?state.selected.add(cb.dataset.sel):state.selected.delete(cb.dataset.sel);emit();return}
+  if(cb){cb.checked?state.selected.add(String(cb.dataset.sel)):state.selected.delete(String(cb.dataset.sel));emit();return}
  };
  // Double-click a file to preview it.
  $("files").addEventListener("dblclick",e=>{
   if(e.target.closest("input[data-sel]"))return;
   const el=e.target.closest("[data-id]");if(!el)return;
-  const f=allFiles().find(x=>x.id===el.dataset.id);if(f)onPreview(f);
+  const f=findFile(el.dataset.id);if(f)onPreview(f);
  });
  $("bulk").onclick=e=>{
   const b=e.target.closest("button[data-bulk]");if(!b)return;
-  const k=b.dataset.bulk,chosen=allFiles().filter(f=>state.selected.has(f.id));
+  const k=b.dataset.bulk,chosen=allFiles().filter(f=>state.selected.has(String(f.id)));
   // Select all only selects the files that are shown, never files hidden by the LIMIT.
-  if(k==="all"){state.selected=new Set(shownList().map(f=>f.id));state.pendingBulk=null;return emit()}
+  if(k==="all"){state.selected=new Set(shownList().map(f=>String(f.id)));state.pendingBulk=null;return emit()}
   if(k==="clear"){state.selected=new Set();state.pendingBulk=null;return emit()}
   if(k==="cancel"){state.pendingBulk=null;return emit()}
   if(k==="ask"){state.pendingBulk="delete";return emit()}
@@ -166,12 +169,12 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
   if(!cb&&!tile&&!drive)return;
   e.preventDefault();
   if(cb){
-   const f=allFiles().find(x=>x.id===cb.dataset.sel);if(!f)return;
+   const f=findFile(cb.dataset.sel);if(!f)return say("Could not find that file. Refresh the page and try again.",true);
    const trash=state.view==="Trash";
    const items=trash
-    ?[{label:"Restore",run:()=>setTrashed([f],false,"Restored")},{label:"Delete forever",danger:true,run:()=>onDelete(f)}]
+    ?[{label:"Restore",run:()=>setTrashed([f],false,"Restored")},{label:"Delete forever",danger:true,run:()=>deleteForever([f])}]
     :[{label:"Download",run:()=>onDownload(f)},
-      {label:"Delete",danger:true,run:()=>onDelete(f)}];
+      {label:"Delete",danger:true,run:()=>setTrashed([f],true,"Moved to Trash:")}];
    return openMenu(e.clientX,e.clientY,items);
   }
   if(drive){
