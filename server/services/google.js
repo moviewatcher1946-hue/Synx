@@ -38,6 +38,22 @@ export const folders=a=>listQ(a,"trashed=false and 'me' in owners and mimeType='
 // Moves a file to Trash (trashed=true) or brings it back (trashed=false). Trashed files stay recoverable until emptied.
 export const setTrashed=(a,id,trashed)=>call(a,`${API}/files/${encodeURIComponent(id)}?fields=id`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({trashed})});
 export const remove=(a,id)=>call(a,`${API}/files/${encodeURIComponent(id)}`,{method:"DELETE"});
+
+// ---- Sharing ----
+// Who can open a file. Lists the people and links that have access (the owner is left out).
+export async function permissions(a,id){
+ const j=await(await call(a,`${API}/files/${encodeURIComponent(id)}/permissions?fields=permissions(id,type,role,emailAddress,domain,allowFileDiscovery)`)).json();
+ return (j.permissions||[]).filter(p=>p.role!=="owner");
+}
+// Share with one person by email (type "user") or with anyone who has the link (type "anyone").
+// role is "reader" (view) or "writer" (edit). Google emails the person when it can.
+export async function share(a,id,{type,role,email}){
+ const body={type,role,...(type==="user"?{emailAddress:email}:{}),...(type==="anyone"?{allowFileDiscovery:false}:{})};
+ const r=await call(a,`${API}/files/${encodeURIComponent(id)}/permissions?sendNotificationEmail=${type==="user"?"true":"false"}&fields=id`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ return r.json();
+}
+export const unshare=(a,id,permissionId)=>call(a,`${API}/files/${encodeURIComponent(id)}/permissions/${encodeURIComponent(permissionId)}`,{method:"DELETE"});
+
 // Origin must match the site so the BROWSER may PUT bytes to the returned session URL (CORS).
 export async function session(a,{name,size,mime,props,parent}){
  const {token}=await accessToken(a);
