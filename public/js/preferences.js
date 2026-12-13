@@ -6,7 +6,9 @@ export const CHOICES={
  defaultView:["grid","list"],
  sortFiles:["size","name","modified"],
  doubleClick:["preview","download","none"],
- sortDrives:["name","used","free"]
+ sortDrives:["name","used","free"],
+ warnAt:[70,80,90,95],
+ reduceMotion:["system","on","off"]
 };
 export const DEFAULTS={
  // Dashboard
@@ -21,7 +23,11 @@ export const DEFAULTS={
  confirmDownloadMany:true,    // ask before downloading a whole folder or drive
  // Drives
  sortDrives:"name",           // order the drive cards by name, space used, or space free
- warnStorage:true             // show a warning when a drive is nearly full
+ warnStorage:true,            // mark a drive when it passes the warning level
+ warnAt:90,                   // the warning level, as a percentage of the drive's space
+ hiddenDrives:[],             // drive keys hidden from the dashboard (their files stay in your Drive)
+ // Performance
+ reduceMotion:"system"        // "system" follows your computer's setting; "on" or "off" overrides it
 };
 let cache=null;
 const listeners=new Set();
@@ -36,6 +42,7 @@ export function setPref(name,value){
  if(!(name in DEFAULTS))throw new Error("Unknown setting");
  if(CHOICES[name]&&!CHOICES[name].includes(value))throw new Error("Value not allowed");
  if(typeof DEFAULTS[name]==="boolean"&&typeof value!=="boolean")throw new Error("Value must be on or off");
+ if(name==="hiddenDrives"&&(!Array.isArray(value)||value.some(v=>typeof v!=="string")))throw new Error("Invalid drive list");
  cache={...prefs(),[name]:value};
  try{localStorage.setItem(KEY,JSON.stringify(cache))}catch{}
  listeners.forEach(fn=>fn(cache));
@@ -48,3 +55,10 @@ export function resetPrefs(){
  return cache;
 }
 export function onPrefs(fn){listeners.add(fn);return ()=>listeners.delete(fn)}
+// Whether motion should be reduced right now, taking the Settings choice and the computer's setting into account.
+export function motionReduced(){
+ const p=prefs().reduceMotion;
+ if(p==="on")return true;
+ if(p==="off")return false;
+ return matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
