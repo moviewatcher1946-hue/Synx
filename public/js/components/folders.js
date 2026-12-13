@@ -1,4 +1,5 @@
 import {$,esc,say,tween} from "../utils.js";import {state,emit,rename,setIcon} from "../state.js";import {views} from "./views.js";
+import {prefs} from "../preferences.js";
 
 // Shrink a picked image to a 96px square JPEG so it stays small enough to save.
 async function toIcon(file){
@@ -14,6 +15,21 @@ async function toIcon(file){
 
 const shown=new Map(); // last numbers per account: rolling numbers start from here
 const seen=new Map();  // last signature per account: changed folders get a highlight
+
+// The drives shown on the dashboard, in the order chosen in Settings, with hidden drives left out.
+// Every drive list on this page goes through this, so the front-card and the cards always agree.
+function orderedAccounts(){
+ const p=prefs();
+ const hidden=new Set(p.hiddenDrives||[]);
+ const L=state.accounts.filter(a=>!hidden.has(a.k));
+ if(p.sortDrives==="used")L.sort((a,b)=>b.u-a.u);
+ else if(p.sortDrives==="free")L.sort((a,b)=>(a.limit-a.u)-(b.limit-b.u)||0);
+ else L.sort((a,b)=>a.n.localeCompare(b.n));
+ return L;
+}
+// Almost full: a plain sentence under the numbers, shown only when a drive passes the warning level.
+const nearly=a=>{const p=prefs();return p.warnStorage&&a.limit>0&&(a.u/a.limit*100)>=p.warnAt};
+const warnLine=a=>nearly(a)?`<div class="dwarn" style="font-size:12px;color:#F0989E;margin-top:4px;">Almost full: ${Math.round(a.u/a.limit*100)}% used</div>`:"";
 
 // The ring: folders sit at equal angles around a circle. The front folder faces you.
 let suppressClick=false;
@@ -40,7 +56,7 @@ function layoutWheel(animate){
  // The drawer positions only apply on phones. On desktop, clear them so the cards sit in the normal grid.
  if(!matchMedia("(max-width:900px)").matches){st.querySelectorAll(".folder").forEach(el=>{el.style.transform="";el.style.opacity="";el.style.zIndex="";el.style.transitionDelay=""});return}
  const n=+st.dataset.n||1;if(n<2)return;
- const idx=Math.max(0,state.accounts.findIndex(a=>a.k===state.accF));
+ const idx=Math.max(0,orderedAccounts().findIndex(a=>a.k===state.accF));
  setRing(st,n,-idx*(360/n),animate);
 }
 
@@ -62,7 +78,7 @@ export function initFolders(){
   const step=360/d.n,snap=Math.round(readRy(d.st)/step),front=((-snap%d.n)+d.n)%d.n;
   setRing(d.st,d.n,snap*step,true);
   if(d.moved>6){
-   suppressClick=true;const k=state.accounts[front]?.k;
+   suppressClick=true;const k=orderedAccounts()[front]?.k;
    if(k&&state.accF!==k){state.accF=k;emit()}
   }
  };
@@ -94,10 +110,11 @@ export function renderFolders(){
  // Skeleton screens: show the folder shapes straight away, fill them in when the data arrives.
  if(!state.loaded){el.innerHTML=[0,1,2,3].map(i=>`<div class="folder glass skel" style="--i:${i}"></div>`).join("");return}
 
+ const accs=orderedAccounts();
  const phone=matchMedia("(max-width:900px)").matches;
  if(!phone){
  const R=0; // drawer stack: positions are set in setRing
- el.innerHTML=`<div class="stage" data-n="${state.accounts.length}" data-r="${R}">`+state.accounts.map((a,i)=>{
+ el.innerHTML=`<div class="stage" data-n="${accs.length}" data-r="${R}">`+accs.map((a,i)=>{
   const lim=Math.round(a.limit||15),ed=state.renaming===a.k;
   const sig=`${a.u.toFixed(2)}|${a.cnt}|${a.icon?1:0}`;
   const changed=seen.has(a.k)&&seen.get(a.k)!==sig;seen.set(a.k,sig);
@@ -106,16 +123,16 @@ export function renderFolders(){
    ?`<div class="fedit"><input class="rn" value="${esc(a.n)}" maxlength="20" aria-label="Account name"><div class="frow"><button class="btn" data-ic="${esc(a.k)}">Choose icon</button>${a.icon?`<button class="btn" data-noic="${esc(a.k)}">Remove icon</button>`:""}<button class="btn go" data-done="1">Done</button></div><input type="file" accept="image/*" hidden data-file="${esc(a.k)}"></div>`
    :"";
   const sel=state.accF===a.k;
-  return `<div class="folder glass ${sel?"sel":""} ${changed?"changed":""}" style="--c:${a.c};--i:${i};--n:${state.accounts.length};--R:${R}px;${sel?"view-transition-name:sel-folder":""}" data-k="${esc(a.k)}">`
+  return `<div class="folder glass ${sel?"sel":""} ${changed?"changed":""}" style="--c:${a.c};--i:${i};--n:${accs.length};--R:${R}px;${sel?"view-transition-name:sel-folder":""}" data-k="${esc(a.k)}">`
    +(a.icon?`<img class="ficon" src="${esc(a.icon)}" alt="">`:"")
    +(a.cnt>0?`<span class="paper" aria-hidden="true"></span>`:"")
    +`<button class="more" data-r="${esc(a.k)}" aria-label="Edit ${esc(a.n)}">•••</button>`
-   +`<div class="use num"><b data-k="${esc(a.k)}" data-n="${a.u}" data-f="1"></b> of ${lim} GB<div class="ubar"><i style="--pw:${pct.toFixed(1)}%"></i></div></div>`
+   +`<div class="use num"><b data-k="${esc(a.k)}" data-n="${a.u}" data-f="1"></b> of ${lim} GB<div class="ubar"><i style="--pw:${pct.toFixed(1)}%"></i></div>${warnLine(a)}</div>`
    +`<div class="fb"><span class="fnm">${esc(a.n)}</span><span class="cnt num"><b data-k="${esc(a.k)}" data-n="${a.cnt}" data-f="0"></b> ${a.cnt===1?"file":"files"}</span></div>`
    +info+`</div>`;
  }).join("")+"</div>";
  }else{
- const sr=state.accounts.map((a,i)=>{
+ const sr=accs.map((a,i)=>{
   const lim=Math.round(a.limit||15),ed=state.renaming===a.k;
   const sig=`${a.u.toFixed(2)}|${a.cnt}|${a.icon?1:0}`;
   const changed=seen.has(a.k)&&seen.get(a.k)!==sig;seen.set(a.k,sig);
@@ -130,6 +147,7 @@ export function renderFolders(){
    +`<div class="dname">${esc(a.n)}</div>`
    +`<div class="dbar"><i></i></div>`
    +`<div class="dmeta num"><span><b data-k="${esc(a.k)}" data-n="${a.u}" data-f="1"></b> of ${lim} GB</span><span><b data-k="${esc(a.k)}" data-n="${a.cnt}" data-f="0"></b> ${a.cnt===1?"file":"files"}</span></div>`
+   +warnLine(a)
    +info+`</div>`;
  }).join("");
  el.innerHTML=sr;
