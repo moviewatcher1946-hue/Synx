@@ -117,44 +117,114 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu()});
 window.addEventListener("scroll",closeMenu,true);
 window.addEventListener("resize",closeMenu);
 
-// ---------- Properties ----------
-// A small panel with the details Synx already has. Closes with the Close button, a click outside, or Escape.
-function showProperties(title,rows){
- document.querySelector(".props-panel")?.remove();
+// ---------- Panels (Properties, Share) ----------
+// A centred panel with a title, a close button and a body. Closes with Close, a click outside, or Escape.
+function openPanel(title,bodyHtml,onReady){
+ document.querySelector(".synx-panel")?.remove();
  const panel=document.createElement("div");
- panel.className="props-panel";
+ panel.className="synx-panel";
  panel.setAttribute("role","dialog");
- panel.setAttribute("aria-label","Properties");
+ panel.setAttribute("aria-label",title);
  panel.style.cssText="position:fixed;inset:0;z-index:2147483001;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6);padding:16px;";
- const body=rows.map(([k,v])=>`<tr><th style="text-align:left;padding:8px 12px 8px 0;font-weight:500;color:#b3b3b3;white-space:nowrap;vertical-align:top;">${esc(k)}</th><td style="padding:8px 0;color:#f0f0f0;word-break:break-word;">${esc(v)}</td></tr>`).join("");
- panel.innerHTML=`<div style="width:min(520px,100%);max-height:80vh;overflow:auto;background:#0d0d0d;border:.8px solid #4d4d4d;padding:20px 22px;font:14px/20px Inter,system-ui,sans-serif;color:#e3e3e3;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><span style="font-size:16px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(title)}</span><button type="button" data-close style="background:none;border:0;color:#e3e3e3;cursor:pointer;padding:6px 10px;">Close</button></div><table style="width:100%;border-collapse:collapse;">${body}</table></div>`;
- const close=()=>panel.remove();
+ panel.innerHTML=`<div style="width:min(540px,100%);max-height:85vh;overflow:auto;background:#0d0d0d;border:.8px solid #4d4d4d;padding:20px 22px;font:14px/20px Inter,system-ui,sans-serif;color:#e3e3e3;"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;"><span style="font-size:16px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">${esc(title)}</span><button type="button" data-close style="background:none;border:0;color:#e3e3e3;cursor:pointer;padding:6px 10px;">Close</button></div><div data-body>${bodyHtml}</div></div>`;
+ const close=()=>{panel.remove();document.removeEventListener("keydown",onKey)};
+ const onKey=e=>{if(e.key==="Escape")close()};
  panel.addEventListener("click",e=>{if(e.target===panel||e.target.closest("[data-close]"))close()});
- document.addEventListener("keydown",function esc1(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",esc1)}});
+ document.addEventListener("keydown",onKey);
  document.body.appendChild(panel);
+ if(onReady)onReady(panel.querySelector("[data-body]"),close);
+ return panel;
 }
 const fmtDate=d=>d?new Date(d).toLocaleString(undefined,{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"Unknown";
+const rowsHtml=rows=>`<table style="width:100%;border-collapse:collapse;">${rows.map(([k,v])=>`<tr><th style="text-align:left;padding:8px 12px 8px 0;font-weight:500;color:#b3b3b3;white-space:nowrap;vertical-align:top;">${esc(k)}</th><td style="padding:8px 0;color:#f0f0f0;word-break:break-word;">${esc(v)}</td></tr>`).join("")}</table>`;
+function showProperties(title,rows){openPanel(title,rowsHtml(rows))}
 function fileProps(f){
- const split=!!f.parts;
  const rows=[
   ["Name",`${f.name}.${f.ext}`],
   ["Type",`.${f.ext}`],
   ["Size",f.size],
   ["Modified",fmtDate(f.modified)],
-  ["Location",(f.path||"")?`${nm(f.acc)} / ${f.path}`:`${nm(f.acc)} / My Drive`],
+  ["Location",f.path?`${nm(f.acc)} / ${f.path}`:`${nm(f.acc)} / My Drive`],
   ["Storage",f.src==="pool"?"Pooled across drives":"In Drive"],
   ["Starred",f.starred?"Yes":"No"]
  ];
- if(split)rows.push(["Split across",`${f.parts.length} drives`]);
+ if(f.parts)rows.push(["Split across",`${f.parts.length} drives`]);
  return rows;
 }
 
-// Share opens the file in Google Drive, where Drive's own Share dialog sets who can see it.
-// A file split across drives (pooled) has no single Drive file to share, so Share is not offered for it.
-function shareFile(f){
- if(f.parts)return say("This file is split across drives, so it has no single Drive link. Open it from Drive to share a copy.",true);
- window.open(`https://drive.google.com/file/d/${encodeURIComponent(f.id)}/view`,"_blank","noopener");
- say("Opened in Google Drive. Use Share there to choose who can see it.");
+// Share: see who has access, add people by email (view or edit), turn link access on or off, and remove access.
+// Calls the server, which uses the owner's Google connection. Only works for files in one of your own drives.
+const SHARE_BTN="display:inline-flex;align-items:center;height:32px;padding:6px 10px;background:none;border:.8px solid rgba(255,255,255,.4);color:#e3e3e3;cursor:pointer;font:13px/20px Inter,system-ui,sans-serif;";
+const SHARE_GO="display:inline-flex;align-items:center;height:32px;padding:6px 10px;background:#fff;border:0;color:#000;cursor:pointer;font:13px/20px Inter,system-ui,sans-serif;";
+const SHARE_IN="height:32px;flex:1;min-width:0;padding:6px 10px;background:#272727;border:.8px solid #4d4d4d;color:#f0f0f0;font:14px/20px Inter,system-ui,sans-serif;";
+async function api2(path,opts){
+ const r=await fetch(path,{credentials:"same-origin",...opts,headers:{"Content-Type":"application/json",...(opts&&opts.headers)}});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(j.error||"Something went wrong. Try again.");
+ return j;
+}
+function openShare(f){
+ if(f.parts)return say("This file is split across drives, so it has no single Drive file to share.",true);
+ const acc=f.acc,id=f.id;
+ const body=`<div data-status style="min-height:20px;margin-bottom:10px;color:#b3b3b3;"></div>
+  <div style="margin-bottom:18px;">
+   <div style="font-size:12px;color:#b3b3b3;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">General access</div>
+   <div data-link></div>
+  </div>
+  <div style="margin-bottom:18px;">
+   <div style="font-size:12px;color:#b3b3b3;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">Add people</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <input type="email" data-email placeholder="name@example.com" aria-label="Email address" style="${SHARE_IN}">
+    <select data-role aria-label="Access" style="height:32px;padding:6px;background:#272727;border:.8px solid #4d4d4d;color:#f0f0f0;font:14px/20px Inter,system-ui,sans-serif;"><option value="reader">Viewer</option><option value="writer">Editor</option></select>
+    <button type="button" data-add style="${SHARE_GO}">Share</button>
+   </div>
+  </div>
+  <div>
+   <div style="font-size:12px;color:#b3b3b3;text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">Who has access</div>
+   <div data-list></div>
+  </div>`;
+ openPanel(`Share ${f.name}.${f.ext}`,body,(root)=>{
+  const status=root.querySelector("[data-status]"),linkBox=root.querySelector("[data-link]"),listBox=root.querySelector("[data-list]");
+  const say2=(msg,bad)=>{status.textContent=msg;status.style.color=bad?"#f0989e":"#b3b3b3"};
+  const esc2=s=>esc(s);
+  async function refreshList(){
+   try{
+    const {permissions}=await api2(`/api/files/sharing?acc=${encodeURIComponent(acc)}&id=${encodeURIComponent(id)}`);
+    const anyone=permissions.find(p=>p.type==="anyone");
+    linkBox.innerHTML=anyone
+     ?`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"><span>Anyone with the link can ${anyone.role==="writer"?"edit":"view"}</span><button type="button" data-link-off style="${SHARE_BTN}">Turn off</button></div>`
+     :`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"><span style="color:#b3b3b3;">Restricted: only people you add below</span><button type="button" data-link-on style="${SHARE_BTN}">Anyone with link can view</button></div>`;
+    const people=permissions.filter(p=>p.type!=="anyone");
+    listBox.innerHTML=people.length
+     ?people.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:.8px solid #272727;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc2(p.emailAddress||p.domain||"Someone")}</span><span style="display:flex;align-items:center;gap:10px;flex:none;"><span style="color:#b3b3b3;">${p.role==="writer"?"Editor":"Viewer"}</span><button type="button" data-remove="${esc2(p.id)}" style="${SHARE_BTN}">Remove</button></span></div>`).join("")
+     :`<div style="color:#b3b3b3;">Only you have access.</div>`;
+   }catch(e){say2(e.message,true)}
+  }
+  root.addEventListener("click",async e=>{
+   const b=e.target.closest("button");if(!b)return;
+   try{
+    if(b.hasAttribute("data-link-on")){say2("Turning on link access…");await api2("/api/files/share",{method:"POST",body:JSON.stringify({acc,id,mode:"anyone",role:"reader"})});say2("Anyone with the link can view.")}
+    else if(b.hasAttribute("data-link-off")){const {permissions}=await api2(`/api/files/sharing?acc=${encodeURIComponent(acc)}&id=${encodeURIComponent(id)}`);const a=permissions.find(p=>p.type==="anyone");if(a)await api2("/api/files/unshare",{method:"POST",body:JSON.stringify({acc,id,permissionId:a.id})});say2("Link access is off.")}
+    else if(b.hasAttribute("data-add")){
+     const email=root.querySelector("[data-email]").value.trim();
+     const role=root.querySelector("[data-role]").value;
+     if(!email)return say2("Enter an email address.",true);
+     say2("Sharing…");
+     await api2("/api/files/share",{method:"POST",body:JSON.stringify({acc,id,mode:"user",email,role})});
+     root.querySelector("[data-email]").value="";
+     say2(`Shared with ${email}. They have been emailed.`);
+    }
+    else if(b.hasAttribute("data-remove")){
+     say2("Removing access…");
+     await api2("/api/files/unshare",{method:"POST",body:JSON.stringify({acc,id,permissionId:b.dataset.remove})});
+     say2("Access removed.");
+    }
+    else return;
+    await refreshList();
+   }catch(err){say2(err.message,true)}
+  });
+  refreshList();
+ });
 }
 
 export function initFiles({onDelete,onDownload,onPlay,onPreview}){
@@ -220,7 +290,7 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
       {label:"Properties",run:()=>showProperties("Properties",fileProps(f))},
       {label:"Delete forever",danger:true,run:()=>deleteForever([f])}]
     :[{label:"Download",run:()=>onDownload(f)},
-      {label:"Share",run:()=>shareFile(f)},
+      {label:"Share",run:()=>openShare(f)},
       {label:"Properties",run:()=>showProperties("Properties",fileProps(f))},
       {label:"Delete",danger:true,run:()=>setTrashed([f],true,"Moved to Trash:")}];
    return openMenu(e.clientX,e.clientY,items);
