@@ -3,6 +3,12 @@ import * as G from "../services/google.js";import * as store from "../services/s
 const r=Router();
 const space=createFreeSpace({load:G.quota,margin:MARGIN});
 const MAX_PROP=120; // Drive limits appProperties values to 124 bytes
+// Drive order chosen by the user. Listed drives come first in that order; unlisted drives follow in their stored order.
+function ordered(accs,order){
+ if(!Array.isArray(order)||!order.length)return accs;
+ const rank=new Map(order.filter(k=>typeof k==="string").map((k,i)=>[k,i]));
+ return [...accs].sort((a,b)=>(rank.has(a.k)?rank.get(a.k):1e9)-(rank.has(b.k)?rank.get(b.k):1e9));
+}
 // Plan which account gets which byte range, open a resumable session per part, return the URLs. No file bytes touch this server.
 r.post("/upload/plan",requireAuth,async(req,res)=>{
  clearOverview();
@@ -10,8 +16,11 @@ r.post("/upload/plan",requireAuth,async(req,res)=>{
  let segs;
  try{segs=folders.cleanDir(req.body?.folder)}catch(e){return res.status(e.status||400).json({error:e.message})}
  if(typeof name!=="string"||!name||name.length>255||!Number.isInteger(size)||size<=0)return res.status(400).json({error:"Invalid file"});
+ // "priority" tries drives in the order the user set; "spread" (the default) uses the drives with the most room.
+ const priority=req.body?.strategy==="priority";
  try{
-  const plan=await space.plan(await store.list(),size,planParts);
+  const accs=priority?ordered(await store.list(),req.body?.order):await store.list();
+  const plan=await space.plan(accs,size,planParts);
   if(!plan)return res.status(413).json({error:"Not enough free space across your accounts."});
   const pooled=plan.length>1;
   if(pooled&&Buffer.byteLength(name)>MAX_PROP)return res.status(400).json({error:"This file would be split, and its name is too long to store. Shorten the name."});
