@@ -76,6 +76,14 @@
           </div>
         </div>
         <div class="row">
+          <div><div class="lbl">Files per page</div><div class="desc">How many files the list draws at once. Smaller pages load faster on big drives.</div></div>
+          <div class="seg" role="radiogroup" aria-label="Files per page">
+            <button type="button" role="radio" data-seg="pageSize" data-val="100" aria-checked="false">100</button>
+            <button type="button" role="radio" data-seg="pageSize" data-val="300" aria-checked="false">300</button>
+            <button type="button" role="radio" data-seg="pageSize" data-val="1000" aria-checked="false">1,000</button>
+          </div>
+        </div>
+        <div class="row">
           <div><div class="lbl">Double-click a file</div><div class="desc">What happens when you double-click a file in the list.</div></div>
           <div class="seg" role="radiogroup" aria-label="Double-click action">
             <button type="button" role="radio" data-seg="doubleClick" data-val="preview" aria-checked="false">Preview</button>
