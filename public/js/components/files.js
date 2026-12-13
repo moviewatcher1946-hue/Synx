@@ -1,4 +1,5 @@
 import {$,esc,say} from "../utils.js";import {EXT} from "../config.js";import {state,emit,nm,load,loadView} from "../state.js";import {api} from "../api.js";import {views} from "./views.js";
+import {prefs} from "../preferences.js";
 
 const EMPTY={Recent:"No files yet.",Favorites:"No starred files. Star a file in Drive and it shows up here.",Shared:"Nothing you own is shared right now.",Trash:"Trash is empty."};
 const allFiles=()=>[...state.files,...state.viewFiles];
@@ -8,17 +9,26 @@ const findFile=id=>allFiles().find(x=>String(x.id)===String(id));
 // Speed: draw at most this many files at once. Thousands of cards make the page slow.
 const LIMIT=300;
 
+// Sort order chosen in Settings. "size" is the default (biggest first).
+function sortBy(L){
+ const how=prefs().sortFiles;
+ if(how==="name")return L.sort((a,b)=>(a.name+"."+a.ext).localeCompare(b.name+"."+b.ext));
+ if(how==="modified")return L.sort((a,b)=>(b.modified||"").localeCompare(a.modified||""));
+ return L.sort((a,b)=>b.gb-a.gb);
+}
+
 // The list shown on the current page.
 function visibleList(){
  const v=state.view;let L;
  // Overview: with something typed in the search box, search every drive and folder.
  // Otherwise show the files in the open folder of the selected account (the root when no folder is open).
  if(v==="Overview")L=state.q
-  ?[...state.files].sort((a,b)=>b.gb-a.gb)
-  :state.files.filter(f=>(f.acc===state.accF||f.parts?.some(p=>p.acc===state.accF))&&(f.path||"")===(state.dir||"")).sort((a,b)=>b.gb-a.gb);
+  ?sortBy([...state.files])
+  :sortBy(state.files.filter(f=>(f.acc===state.accF||f.parts?.some(p=>p.acc===state.accF))&&(f.path||"")===(state.dir||""))));
  else if(v==="Recent")L=[...state.files].sort((a,b)=>(b.modified||"").localeCompare(a.modified||"")).slice(0,200);
  else if(v==="Favorites")L=state.files.filter(f=>f.starred);
  else L=state.viewFiles; // Shared, Trash
+ if(!prefs().showPooled)L=L.filter(f=>f.src!=="pool");
  return L.filter(f=>(state.src==="all"||f.src===state.src)&&(f.name+"."+f.ext).toLowerCase().includes(state.q));
 }
 // The files actually drawn on screen (the first LIMIT of the list).
@@ -186,7 +196,6 @@ function openShare(f){
  openPanel(`Share ${f.name}.${f.ext}`,body,(root)=>{
   const status=root.querySelector("[data-status]"),linkBox=root.querySelector("[data-link]"),listBox=root.querySelector("[data-list]");
   const say2=(msg,bad)=>{status.textContent=msg;status.style.color=bad?"#f0989e":"#b3b3b3"};
-  const esc2=s=>esc(s);
   async function refreshList(){
    try{
     const {permissions}=await api2(`/api/files/sharing?acc=${encodeURIComponent(acc)}&id=${encodeURIComponent(id)}`);
@@ -196,7 +205,7 @@ function openShare(f){
      :`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;"><span style="color:#b3b3b3;">Restricted: only people you add below</span><button type="button" data-link-on style="${SHARE_BTN}">Anyone with link can view</button></div>`;
     const people=permissions.filter(p=>p.type!=="anyone");
     listBox.innerHTML=people.length
-     ?people.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:.8px solid #272727;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc2(p.emailAddress||p.domain||"Someone")}</span><span style="display:flex;align-items:center;gap:10px;flex:none;"><span style="color:#b3b3b3;">${p.role==="writer"?"Editor":"Viewer"}</span><button type="button" data-remove="${esc2(p.id)}" style="${SHARE_BTN}">Remove</button></span></div>`).join("")
+     ?people.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:.8px solid #272727;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(p.emailAddress||p.domain||"Someone")}</span><span style="display:flex;align-items:center;gap:10px;flex:none;"><span style="color:#b3b3b3;">${p.role==="writer"?"Editor":"Viewer"}</span><button type="button" data-remove="${esc(p.id)}" style="${SHARE_BTN}">Remove</button></span></div>`).join("")
      :`<div style="color:#b3b3b3;">Only you have access.</div>`;
    }catch(e){say2(e.message,true)}
   }
@@ -242,11 +251,14 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
   const cb=e.target.closest("input[data-sel]");
   if(cb){cb.checked?state.selected.add(String(cb.dataset.sel)):state.selected.delete(String(cb.dataset.sel));emit();return}
  };
- // Double-click a file to preview it.
+ // Double-click a file: preview it, download it, or do nothing, as chosen in Settings.
  $("files").addEventListener("dblclick",e=>{
   if(e.target.closest("input[data-sel]"))return;
   const el=e.target.closest("[data-id]");if(!el)return;
-  const f=findFile(el.dataset.id);if(f)onPreview(f);
+  const f=findFile(el.dataset.id);if(!f)return;
+  const how=prefs().doubleClick;
+  if(how==="preview")onPreview(f);
+  else if(how==="download")onDownload(f);
  });
  $("bulk").onclick=e=>{
   const b=e.target.closest("button[data-bulk]");if(!b)return;
@@ -265,7 +277,7 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
   if(state.demo)return say("Demo mode: downloads are disabled.");
   if(!list.length)return say(`Nothing to download in ${label}.`,true);
   const gb=list.reduce((s,f)=>s+(+f.gb||0),0);
-  if(!confirm(`Download ${list.length} file${list.length>1?"s":""} from ${label} (${gb.toFixed(2)} GB)? They download one at a time.`))return;
+  if(prefs().confirmDownloadMany&&!confirm(`Download ${list.length} file${list.length>1?"s":""} from ${label} (${gb.toFixed(2)} GB)? They download one at a time.`))return;
   let done=0;
   for(const f of list){await onDownload(f);done++}
   say(`Downloaded ${done} of ${list.length} from ${label}.`);
@@ -329,6 +341,8 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  },true);
 }
 
+// The grid/list choice comes from Settings when a folder is opened. Changing it with the toggle still works after that.
+let lastFolderKey=null;
 export function renderFiles(){
  const v=state.view,overview=v==="Overview",sel=state.accF;
  const searching=overview&&!!state.q;
@@ -342,8 +356,10 @@ export function renderFiles(){
  const show=!overview||!!sel||searching;
  $("filesSec").hidden=!show;
  if(!show){const b=$("browseBox");if(b)b.hidden=true;return}
- // A different account starts at its root.
+ // A different account, or a different folder, starts at its root and uses the default view from Settings.
  if(state.browseAcc!==sel){state.browseAcc=sel;state.dir=""}
+ const folderKey=sel+"|"+(state.dir||"");
+ if(folderKey!==lastFolderKey){lastFolderKey=folderKey;state.listP=prefs().defaultView==="list"}
  $("filesTitle").textContent=searching?"Search results (all drives)":(overview?`Files in ${nm(sel)}`:v);
  if(overview&&sel&&!searching)renderBrowse(sel);else{const b=$("browseBox");if(b)b.hidden=true}
  const all=visibleList(),L=all.slice(0,LIMIT);
