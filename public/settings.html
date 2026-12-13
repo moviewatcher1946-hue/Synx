@@ -16,6 +16,7 @@
     <button type="button" class="on" data-jump="refresh">Refresh</button>
     <button type="button" data-jump="files">Files</button>
     <button type="button" data-jump="drives">Drives</button>
+    <button type="button" data-jump="transfers">Transfers</button>
     <button type="button" data-jump="performance">Performance</button>
     <button type="button" data-jump="safety">Safety</button>
     <button type="button" data-jump="account">Account</button>
@@ -122,6 +123,33 @@
         <div class="row">
           <div><div class="lbl">Connect a Google account</div><div class="desc">Adds another drive to your pool.</div></div>
           <a class="btn go" href="/api/accounts/connect">Connect account</a>
+        </div>
+      </section>
+
+      <section class="sec" id="transfers">
+        <header>
+          <h2>Transfers</h2>
+          <p>Where new uploads go, and how many transfers run at once. Changes apply the next time you open Synx.</p>
+        </header>
+        <div class="row">
+          <div><div class="lbl">Where uploads go</div><div class="desc">"Most free space" uses the drives with the most room. "Priority order" tries drives in the order set below.</div></div>
+          <div class="seg" role="radiogroup" aria-label="Where uploads go">
+            <button type="button" role="radio" data-seg="uploadStrategy" data-val="spread" aria-checked="false">Most free space</button>
+            <button type="button" role="radio" data-seg="uploadStrategy" data-val="priority" aria-checked="false">Priority order</button>
+          </div>
+        </div>
+        <div class="row" style="display:block;">
+          <div class="lbl">Priority order</div>
+          <div class="desc" style="margin-bottom:10px;">First drive in the list is used first. Use the arrows to reorder.</div>
+          <div id="priorityList" class="drive-list"><div class="desc">Loading your drives…</div></div>
+        </div>
+        <div class="row">
+          <div><div class="lbl">Transfer speed</div><div class="desc">Gentle uses less bandwidth and fewer simultaneous connections. Fast uses more of both.</div></div>
+          <div class="seg" role="radiogroup" aria-label="Transfer speed">
+            <button type="button" role="radio" data-seg="speedProfile" data-val="gentle" aria-checked="false">Gentle</button>
+            <button type="button" role="radio" data-seg="speedProfile" data-val="balanced" aria-checked="false">Balanced</button>
+            <button type="button" role="radio" data-seg="speedProfile" data-val="fast" aria-checked="false">Fast</button>
+          </div>
         </div>
       </section>
 
