@@ -17,8 +17,8 @@
   // Timing from the reference frames: the 10.5s frame already shows lines 1-5,
   // so line 1 ~0.3s and line 5 is in place by ~10s. Lines 6-7 are estimates.
   var STEP_AT = [300, 2800, 4800, 6600, 8400, 10000, 11500];
-  // The welcome banner appears after the last startup line, never alongside "Service waking up".
-  var BANNER_AT = 13000;
+  // The welcome banner appears straight after the second line ("SERVICE WAKING UP"), before the third line.
+  var BANNER_AT = 3400;
   var MIN_MS = 18000;
   var MAX_MS = 28000;
   var COLS_ACROSS = 8;
