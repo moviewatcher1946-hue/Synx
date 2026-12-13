@@ -1,31 +1,36 @@
-// Settings page controls. Each control saves at once; the status line confirms it. Nothing here calls Google directly.
-import {prefs,setPref,resetPrefs,DEFAULTS} from "./preferences.js";
+// Settings page controls. Every control is wired through data attributes:
+//   <button data-seg="name" data-val="x">      one choice from a group (segmented control)
+//   <button data-toggle="name" role="switch">  an on/off switch
+// Each change saves straight away and shows a status line. Nothing here calls Google directly.
+import {prefs,setPref,resetPrefs} from "./preferences.js";
 
 const $=id=>document.getElementById(id);
 const status=(msg,kind)=>{const s=$("status");s.textContent=msg;s.className="status"+(kind?" "+kind:"")};
-const label={0:"Manual only",1:"Every minute",5:"Every 5 minutes",15:"Every 15 minutes",30:"Every 30 minutes",60:"Every hour"};
 
-// Refresh interval: segmented choice.
-function paintRefresh(){
- const cur=prefs().refreshMinutes;
- document.querySelectorAll("[data-refresh]").forEach(b=>b.setAttribute("aria-checked",String(+b.dataset.refresh===cur)));
- $("refreshVal").textContent=label[cur]||"";
+function paintAll(){
+ const p=prefs();
+ document.querySelectorAll("[data-seg]").forEach(b=>b.setAttribute("aria-checked",String(String(p[b.dataset.seg])===b.dataset.val)));
+ document.querySelectorAll("[data-toggle]").forEach(b=>b.setAttribute("aria-checked",String(!!p[b.dataset.toggle])));
+ const refreshLabel={"0":"Manual only","1":"Every minute","5":"Every 5 minutes","15":"Every 15 minutes","30":"Every 30 minutes","60":"Every hour"};
+ $("refreshVal").textContent=refreshLabel[String(p.refreshMinutes)]||"";
 }
-document.querySelectorAll("[data-refresh]").forEach(b=>b.addEventListener("click",()=>{
- try{setPref("refreshMinutes",+b.dataset.refresh);paintRefresh();status("Refresh schedule saved.","ok")}
+
+document.querySelectorAll("[data-seg]").forEach(b=>b.addEventListener("click",()=>{
+ const name=b.dataset.seg;
+ const value=name==="refreshMinutes"?+b.dataset.val:b.dataset.val;
+ try{setPref(name,value);paintAll();status("Saved.","ok")}
  catch(e){status(e.message,"err")}
 }));
-
-// Confirm before Trash: switch.
-function paintConfirm(){$("confirmTrash").setAttribute("aria-checked",String(prefs().confirmTrash))}
-$("confirmTrash").addEventListener("click",()=>{
- setPref("confirmTrash",!prefs().confirmTrash);paintConfirm();status("Saved.","ok");
-});
+document.querySelectorAll("[data-toggle]").forEach(b=>b.addEventListener("click",()=>{
+ const name=b.dataset.toggle;
+ try{setPref(name,!prefs()[name]);paintAll();status("Saved.","ok")}
+ catch(e){status(e.message,"err")}
+}));
 
 // Reset to defaults.
 $("resetPrefs").addEventListener("click",()=>{
  if(!confirm("Reset all Synx settings in this browser to their defaults?"))return;
- resetPrefs();paintRefresh();paintConfirm();status("Settings reset to defaults.","ok");
+ resetPrefs();paintAll();status("Settings reset to defaults.","ok");
 });
 
 // Sign out (ends this browser's session; drives stay connected).
@@ -41,4 +46,4 @@ document.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",(
  document.querySelectorAll("[data-jump]").forEach(x=>x.classList.toggle("on",x===b));
 }));
 
-paintRefresh();paintConfirm();
+paintAll();
