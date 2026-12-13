@@ -6,8 +6,8 @@ const allFiles=()=>[...state.files,...state.viewFiles];
 // Find a file by the id stored in the page. Ids are compared as text, because the page stores them as text
 // (dataset values are always strings), and a numeric id would never match with ===.
 const findFile=id=>allFiles().find(x=>String(x.id)===String(id));
-// Speed: draw at most this many files at once. Thousands of cards make the page slow.
-const LIMIT=300;
+// How many files the list draws at once. Thousands of cards make the page slow. Chosen in Settings > Files > Page size.
+const limit=()=>prefs().pageSize||300;
 
 // Sort order chosen in Settings. "size" is the default (biggest first).
 function sortBy(L){
@@ -24,15 +24,15 @@ function visibleList(){
  // Otherwise show the files in the open folder of the selected account (the root when no folder is open).
  if(v==="Overview")L=state.q
   ?sortBy([...state.files])
-  :sortBy(state.files.filter(f=>(f.acc===state.accF||f.parts?.some(p=>p.acc===state.accF))&&(f.path||"")===(state.dir||""))));
+  :sortBy(state.files.filter(f=>(f.acc===state.accF||f.parts?.some(p=>p.acc===state.accF))&&(f.path||"")===(state.dir||"")));
  else if(v==="Recent")L=[...state.files].sort((a,b)=>(b.modified||"").localeCompare(a.modified||"")).slice(0,200);
  else if(v==="Favorites")L=state.files.filter(f=>f.starred);
  else L=state.viewFiles; // Shared, Trash
  if(!prefs().showPooled)L=L.filter(f=>f.src!=="pool");
  return L.filter(f=>(state.src==="all"||f.src===state.src)&&(f.name+"."+f.ext).toLowerCase().includes(state.q));
 }
-// The files actually drawn on screen (the first LIMIT of the list).
-const shownList=()=>visibleList().slice(0,LIMIT);
+// The files actually drawn on screen (the first page of the list).
+const shownList=()=>visibleList().slice(0,limit());
 
 async function refresh(){await load();if(state.view==="Shared"||state.view==="Trash")await loadView(state.view);else emit()}
 const chunksOf=parts=>{const out=[];for(let i=0;i<parts.length;i+=50)out.push(parts.slice(i,i+50));return out};
@@ -263,7 +263,7 @@ export function initFiles({onDelete,onDownload,onPlay,onPreview}){
  $("bulk").onclick=e=>{
   const b=e.target.closest("button[data-bulk]");if(!b)return;
   const k=b.dataset.bulk,chosen=allFiles().filter(f=>state.selected.has(String(f.id)));
-  // Select all only selects the files that are shown, never files hidden by the LIMIT.
+  // Select all only selects the files that are shown, never files hidden by the page size.
   if(k==="all"){state.selected=new Set(shownList().map(f=>String(f.id)));state.pendingBulk=null;return emit()}
   if(k==="clear"){state.selected=new Set();state.pendingBulk=null;return emit()}
   if(k==="cancel"){state.pendingBulk=null;return emit()}
@@ -362,11 +362,11 @@ export function renderFiles(){
  if(folderKey!==lastFolderKey){lastFolderKey=folderKey;state.listP=prefs().defaultView==="list"}
  $("filesTitle").textContent=searching?"Search results (all drives)":(overview?`Files in ${nm(sel)}`:v);
  if(overview&&sel&&!searching)renderBrowse(sel);else{const b=$("browseBox");if(b)b.hidden=true}
- const all=visibleList(),L=all.slice(0,LIMIT);
+ const all=visibleList(),L=all.slice(0,limit());
  renderBulk(L);
  const empty=state.viewErr&&!overview?state.viewErr:(EMPTY[v]||(overview?(searching?"No files match your search.":"Nothing in this folder."):"No files match."));
  if(!L.length){$("files").className="files";$("files").innerHTML=`<div class="empty">${esc(empty)}</div>`;return}
- const more=all.length>LIMIT?`<div class="empty" style="grid-column:1/-1">Showing the first ${LIMIT} of ${all.length.toLocaleString()} files. Type in the search box to narrow the list.</div>`:"";
+ const more=all.length>limit()?`<div class="empty" style="grid-column:1/-1">Showing the first ${limit()} of ${all.length.toLocaleString()} files. Type in the search box to narrow the list.</div>`:"";
  if(state.listP){$("files").className="files list";$("files").innerHTML=table(L)+more;return}
  $("files").className="files";
  $("files").innerHTML=L.map(card).join("")+more;
