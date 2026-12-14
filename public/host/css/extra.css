@@ -7,3 +7,29 @@
 .fold{display:inline-flex;align-items:center;gap:8px}
 .acts{display:flex;gap:6px;justify-content:flex-end}
 .btn.danger:hover{border-color:var(--red);color:var(--red)}
+
+/* Reorder files: hold, then drag */
+tbody[data-drag] tr[data-id]{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background-color .15s}
+tbody[data-drag] tr[data-id]:hover{background:var(--panel2)}
+tr.ph{background:var(--panel2)}
+tr.ph td{visibility:hidden}
+body.reordering,body.reordering *{cursor:grabbing!important;user-select:none!important}
+.drag-ghost{position:fixed;z-index:60;margin:0;pointer-events:none;display:table;table-layout:fixed;border-collapse:collapse;background:var(--panel);border:1px solid var(--accent);border-radius:var(--radius);box-shadow:0 18px 40px rgba(0,0,0,.55);opacity:.97;transform:rotate(-.6deg) scale(1.01)}
+.drag-ghost td{padding:10px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Button animations: a small lift on hover, a press on click, a shine on primary buttons */
+.btn{transition:transform .15s ease,box-shadow .2s ease,background-color .2s ease,border-color .2s ease,color .2s ease}
+.btn:hover:not(:disabled){transform:translateY(-1px)}
+.btn:active:not(:disabled){transform:translateY(1px) scale(.97);transition-duration:.05s}
+.btn:disabled{opacity:.6;cursor:default}
+.btn.pri{position:relative;overflow:hidden}
+.btn.pri:hover:not(:disabled){box-shadow:0 8px 20px -6px var(--accent)}
+.btn.pri::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.28) 50%,transparent 70%);transform:translateX(-120%);transition:transform .6s ease;pointer-events:none}
+.btn.pri:hover::after{transform:translateX(120%)}
+.chip{transition:transform .15s ease,background-color .2s ease,color .2s ease}
+.chip:hover{transform:translateY(-1px)}
+.chip:active{transform:scale(.96)}
+
+@media (prefers-reduced-motion:reduce){
+ .btn,.btn::after,.btn.pri::after,.chip,tbody[data-drag] tr[data-id]{transition:none!important;transform:none!important}
+}
