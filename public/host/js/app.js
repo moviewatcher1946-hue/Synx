@@ -9,6 +9,7 @@ let data = null, err = null, type = "All", term = "";
 const orders = {};
 let dragging = false;
 const HOLD_MS = 500;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 async function refresh() {
   try { data = await api.overview(); err = null; } catch (e) { err = e; data = null; }
@@ -105,81 +106,123 @@ async function render() {
 }
 
 // ---------- reorder: press and hold a file for half a second, then drag it ----------
-// The row becomes a floating copy that follows the pointer, and the empty slot moves to where it would land.
-// Moving the pointer more than a few pixels before the hold finishes cancels it, so scrolling and clicks still work.
+// After the hold, the row becomes a floating copy under the pointer. Its empty slot moves to where it would
+// land, and the other rows slide out of the way. Moving more than a few pixels before the hold finishes
+// cancels it, so scrolling and clicks still work.
+const blockDefault = e => e.preventDefault();
 $("#view").addEventListener("pointerdown", e => {
   if (e.button !== 0) return;
   const tr = e.target.closest("tbody[data-drag] tr[data-id]");
   if (!tr || e.target.closest("button,a,input,label")) return;
+  // Stops the browser from starting a text selection or a native drag on this press.
+  e.preventDefault();
   const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
-  const stop = () => {
+  let timer = 0;
+  const cancel = () => {
     clearTimeout(timer);
     removeEventListener("pointermove", move);
-    removeEventListener("pointerup", stop);
-    removeEventListener("pointercancel", stop);
+    removeEventListener("pointerup", cancel);
+    removeEventListener("pointercancel", cancel);
   };
-  const move = ev => { if (ev.pointerId === pid && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) stop(); };
-  const timer = setTimeout(() => { stop(); startDrag(tr, pid, sy); }, HOLD_MS);
+  const move = ev => { if (ev.pointerId === pid && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) cancel(); };
+  timer = setTimeout(() => { cancel(); startDrag(tr, pid, sx, sy); }, HOLD_MS);
   addEventListener("pointermove", move);
-  addEventListener("pointerup", stop);
-  addEventListener("pointercancel", stop);
+  addEventListener("pointerup", cancel);
+  addEventListener("pointercancel", cancel);
 });
 
-function startDrag(tr, pid, startY) {
-  const body = tr.parentElement, rect = tr.getBoundingClientRect(), offY = startY - rect.top;
+// Animates the rows that are not `skip` from their old position to their new one.
+function flip(parent, mutate, skip) {
+  const rows = [...parent.children];
+  const before = new Map(rows.map(r => [r, r.getBoundingClientRect().top]));
+  mutate();
+  if (reduceMotion) return;
+  for (const r of rows) {
+    if (r === skip) continue;
+    const d = before.get(r) - r.getBoundingClientRect().top;
+    if (Math.abs(d) < 1) continue;
+    r.animate([{ transform: `translateY(${d}px)` }, { transform: "translateY(0)" }],
+      { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+}
+
+function startDrag(tr, pid, sx, sy) {
+  const body = tr.parentElement;
+  const rect = tr.getBoundingClientRect(), offY = sy - rect.top;
   const widths = [...tr.children].map(td => td.getBoundingClientRect().width);
+
   // Floating copy that follows the pointer.
   const ghost = document.createElement("table");
   ghost.className = "drag-ghost";
   ghost.style.width = rect.width + "px";
   ghost.style.left = rect.left + "px";
+  ghost.style.top = rect.top + "px";
   const copy = tr.cloneNode(true);
   copy.removeAttribute("data-id");
   [...copy.children].forEach((td, i) => { td.style.width = widths[i] + "px"; });
-  const gb2 = document.createElement("tbody");
-  gb2.appendChild(copy);
-  ghost.appendChild(gb2);
+  const tb = document.createElement("tbody");
+  tb.appendChild(copy);
+  ghost.appendChild(tb);
   document.body.appendChild(ghost);
-  // The original row stays in place as an empty slot.
+
+  // The original row stays in the list as an empty slot.
   tr.classList.add("ph");
   document.body.classList.add("reordering");
   dragging = true;
 
-  let lastY = startY;
-  const placeAt = y => {
+  let y = sy;
+  const place = () => {
     ghost.style.top = (y - offY) + "px";
-    const rows = [...body.children].filter(r => r !== tr && r.dataset.id);
-    const next = rows.find(r => { const b = r.getBoundingClientRect(); return y < b.top + b.height / 2; });
-    if (next) { if (tr.nextElementSibling !== next) body.insertBefore(tr, next); }
-    else if (body.lastElementChild !== tr) body.appendChild(tr);
+    // The first other row whose middle is below the pointer is where the slot goes.
+    const next = [...body.children].find(r => r !== tr && r.dataset.id && y < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2) || null;
+    if (next) {
+      if (tr.nextElementSibling === next) return;
+      flip(body, () => body.insertBefore(tr, next), tr);
+    } else {
+      if (body.lastElementChild === tr) return;
+      flip(body, () => body.appendChild(tr), tr);
+    }
   };
-  placeAt(startY);
+  place();
 
-  const onMove = ev => { if (ev.pointerId !== pid) return; lastY = ev.clientY; placeAt(lastY); };
+  const onMove = ev => { if (ev.pointerId === pid) { y = ev.clientY; place(); } };
   // Scroll the page when the pointer is near the top or bottom edge.
   const EDGE = 90;
   const scroller = setInterval(() => {
-    if (lastY < EDGE) { scrollBy(0, -12); placeAt(lastY); }
-    else if (lastY > innerHeight - EDGE) { scrollBy(0, 12); placeAt(lastY); }
+    if (y < EDGE) { scrollBy(0, -12); place(); }
+    else if (y > innerHeight - EDGE) { scrollBy(0, 12); place(); }
   }, 30);
-  const noMenu = e => e.preventDefault();
-  const end = ev => {
+
+  const finish = ev => {
     if (ev.pointerId !== pid) return;
     removeEventListener("pointermove", onMove);
-    removeEventListener("pointerup", end);
-    removeEventListener("pointercancel", end);
-    removeEventListener("contextmenu", noMenu);
+    removeEventListener("pointerup", finish);
+    removeEventListener("pointercancel", finish);
+    removeEventListener("contextmenu", blockDefault, true);
+    removeEventListener("selectstart", blockDefault, true);
+    removeEventListener("dragstart", blockDefault, true);
     clearInterval(scroller);
-    ghost.remove();
-    tr.classList.remove("ph");
-    document.body.classList.remove("reordering");
-    dragging = false;
-    saveDrop();
+    // Glide the copy into the empty slot, then save.
+    const to = tr.getBoundingClientRect(), from = ghost.getBoundingClientRect();
+    const land = () => {
+      ghost.remove();
+      tr.classList.remove("ph");
+      document.body.classList.remove("reordering");
+      dragging = false;
+      saveDrop();
+    };
+    if (reduceMotion) return land();
+    const glide = ghost.animate(
+      [{ transform: "none" }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px)` }],
+      { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
+    glide.onfinish = land;
   };
   addEventListener("pointermove", onMove);
-  addEventListener("pointerup", end);
-  addEventListener("pointercancel", end);
-  addEventListener("contextmenu", noMenu);
+  addEventListener("pointerup", finish);
+  addEventListener("pointercancel", finish);
+  addEventListener("contextmenu", blockDefault, true);
+  addEventListener("selectstart", blockDefault, true);
+  addEventListener("dragstart", blockDefault, true);
 }
 
 // Saves the order the user dropped the file into. Files that are filtered out keep their slots.
