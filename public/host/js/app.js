@@ -19,6 +19,11 @@ const I = {
   search: ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 38),
 };
 let data = null, err = null, type = "All", term = "", dtab = "all", pal = false, collapsed = false, promoOff = false;
+// Saved file order per folder: folder path -> [file ids]. Loaded from the server once per folder.
+const orders = {};
+let dragging = false;
+const HOLD_MS = 500;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 async function refresh() { try { data = await api.overview(); err = null; } catch (e) { err = e; data = null; } }
 const gb = n => (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + " GB";
@@ -77,16 +82,38 @@ function overview() {
   ${drivesTable()}
   ${data.errors?.length ? `<div class="note plain" style="margin-top:20px">${I.warn}<span>${data.errors.length} drive(s) could not be read: ${esc(data.errors.map(e => e.acc).join(", "))}</span></div>` : ""}`;
 }
-function fileRow(f, withAcc) {
-  return `<tr><td><div class="nm">${I.file}<div><span class="ln"><span class="t">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</span></span><span class="ls">${f.src === "pool" ? "Pooled across " + f.parts.length + " drives" : esc(f.type)} · Updated ${ago(f.modified)}${withAcc ? " · " + esc(accName(f.acc)) : ""}</span></div></div></td>
+// drag = true marks the row as reorderable (the Files page only).
+function fileRow(f, withAcc, drag) {
+  return `<tr${drag ? ` data-id="${esc(f.id)}"` : ""}><td><div class="nm">${I.file}<div><span class="ln"><span class="t">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</span></span><span class="ls">${f.src === "pool" ? "Pooled across " + f.parts.length + " drives" : esc(f.type)} · Updated ${ago(f.modified)}${withAcc ? " · " + esc(accName(f.acc)) : ""}</span></div></div></td>
   <td class="hide-s">${esc(f.type)}</td><td>${esc(f.size)}</td>
   <td><div class="acts"><button class="btn o sm" data-dl="${esc(f.id)}" type="button">Download</button><button class="btn o sm dng" data-rm="${esc(f.id)}" type="button">Delete</button></div></td></tr>`;
 }
 const filesHead = n => `<thead><tr><th>File<span class="cnt">${n}</span></th><th class="hide-s">Type</th><th>Size</th><th></th></tr></thead>`;
+
+// Puts files in the saved order. Files not in the saved order (new uploads) keep their place at the end.
+function applyOrder(list, folder) {
+  const pos = new Map((orders[folder] || []).map((id, i) => [id, i]));
+  const at = f => (pos.has(f.id) ? pos.get(f.id) : Infinity);
+  return list.slice().sort((a, b) => (at(a) === at(b) ? 0 : at(a) < at(b) ? -1 : 1));
+}
+async function loadOrder(folder) {
+  if (folder in orders) return;
+  orders[folder] = [];
+  try {
+    const r = await fetch(`/api/order?folder=${encodeURIComponent(folder)}`, { credentials: "same-origin" });
+    if (r.ok) {
+      orders[folder] = (await r.json()).ids || [];
+      if (!dragging && decodeURIComponent((location.hash || "").replace(/^#\/files\/?/, "")) === folder) render();
+    }
+  } catch {}
+}
+
 function files(h) {
   const cur = decodeURIComponent(h.replace(/^#\/files\/?/, ""));
   const subs = [...new Set(data.folders.filter(f => (f.parent || "") === cur).map(f => f.path))];
-  const list = data.files.filter(f => (f.path || "") === cur && (type === "All" || f.type === type) && (`${f.name}.${f.ext}`).toLowerCase().includes(term));
+  const all = applyOrder(data.files.filter(f => (f.path || "") === cur), cur);
+  const list = all.filter(f => (type === "All" || f.type === type) && (`${f.name}.${f.ext}`).toLowerCase().includes(term));
+  loadOrder(cur);
   const crumbs = ['<a href="#/files">All files</a>'];
   cur.split("/").filter(Boolean).forEach((p, i, a) => crumbs.push(`<a href="#/files/${encodeURIComponent(a.slice(0, i + 1).join("/"))}">${esc(p)}</a>`));
   const seg = ["All", "Photos", "Video", "Docs", "Other"].map(t => `<button class="${type === t ? "on" : ""}" data-t="${t}" type="button">${t}${t === "All" ? " (" + data.files.length + ")" : ""}</button>`).join("");
@@ -94,9 +121,10 @@ function files(h) {
   <div class="drop">Drag and drop files anywhere on this page to upload${cur ? " into " + esc(cur) : ""}.</div>
   <h2>${cur ? esc(cur.split("/").pop()) : "All Files"}</h2><div class="seg">${seg}</div>
   <label class="find">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 16)}<input id="fq" placeholder="Search files" value="${esc(term)}"></label>
-  <table class="tall">${filesHead(list.length + subs.length)}<tbody>
+  ${list.length > 1 ? '<p class="sub2" style="margin:-4px 0 10px;font-size:12px">Hold a file for half a second, then drag it to reorder. The order is saved.</p>' : ""}
+  <table class="tall">${filesHead(list.length + subs.length)}<tbody data-drag="1">
   ${subs.map(p => `<tr class="go" data-go="#/files/${encodeURIComponent(p)}"><td><div class="nm">${I.folder}<span class="t">${esc(p.split("/").pop())}</span></div></td><td colspan="3" class="sub2">${data.files.filter(f => (f.path || "") === p).length} files</td></tr>`).join("")}
-  ${list.map(f => fileRow(f, true)).join("") || (subs.length ? "" : '<tr><td colspan="4" class="empty">Nothing here yet.</td></tr>')}</tbody></table>`;
+  ${list.map(f => fileRow(f, true, true)).join("") || (subs.length ? "" : '<tr><td colspan="4" class="empty">Nothing here yet.</td></tr>')}</tbody></table>`;
 }
 function drivePage(k) {
   const a = acct(k); if (!a) return `<div class="empty">Drive not found. <a class="link" href="#/">Back to dashboard</a></div>`;
@@ -108,7 +136,7 @@ function drivePage(k) {
   <hr class="hline">
   ${full(a) ? `<div class="note">${I.info}<span>This drive is nearly full. New uploads go to drives that still have space.</span><a href="#/">View all drives</a></div>` : ""}
   <label class="find">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 16)}<input id="dq2" placeholder="Search files in this drive" value="${esc(term)}"></label>
-  <table class="tall">${filesHead(list.length)}<tbody>${list.map(f => fileRow(f, false)).join("") || '<tr><td colspan="4" class="empty">No files in this drive.</td></tr>'}</tbody></table>`;
+  <table class="tall">${filesHead(list.length)}<tbody>${list.map(f => fileRow(f, false, false)).join("") || '<tr><td colspan="4" class="empty">No files in this drive.</td></tr>'}</tbody></table>`;
 }
 function paletteView() {
   if (!term) return `<div class="art"><div class="grid"><div class="mag">${I.search}</div></div></div>`;
@@ -132,6 +160,152 @@ async function render() {
   if (pal) { v.innerHTML = paletteView(); return; }
   v.innerHTML = gate() + (p[0] === "" ? overview() : p[0] === "files" ? files(h) : p[0] === "drive" ? drivePage(decodeURIComponent(p[1] || "")) : p[0] === "accounts" ? overview() : '<div class="empty">Page not found.</div>');
   const f = $("#fq") || $("#dq") || $("#dq2"); if (f && term) { f.focus(); f.setSelectionRange(term.length, term.length); }
+}
+
+// ---------- reorder: press and hold a file for half a second, then drag it ----------
+// After the hold, the row becomes a floating copy under the pointer. Its empty slot moves to where it would
+// land, and the other rows slide out of the way. Moving more than a few pixels before the hold finishes
+// cancels it, so scrolling and clicks still work.
+const blockDefault = e => e.preventDefault();
+$("#view").addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  const tr = e.target.closest("tbody[data-drag] tr[data-id]");
+  if (!tr || e.target.closest("button,a,input,label")) return;
+  // Stops the browser from starting a text selection or a native drag on this press.
+  e.preventDefault();
+  const sx = e.clientX, sy = e.clientY, pid = e.pointerId;
+  let timer = 0;
+  const cancel = () => {
+    clearTimeout(timer);
+    removeEventListener("pointermove", move);
+    removeEventListener("pointerup", cancel);
+    removeEventListener("pointercancel", cancel);
+  };
+  const move = ev => { if (ev.pointerId === pid && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6) cancel(); };
+  timer = setTimeout(() => { cancel(); startDrag(tr, pid, sx, sy); }, HOLD_MS);
+  addEventListener("pointermove", move);
+  addEventListener("pointerup", cancel);
+  addEventListener("pointercancel", cancel);
+});
+
+// Animates the rows that are not `skip` from their old position to their new one.
+function flip(parent, mutate, skip) {
+  const rows = [...parent.children];
+  const before = new Map(rows.map(r => [r, r.getBoundingClientRect().top]));
+  mutate();
+  if (reduceMotion) return;
+  for (const r of rows) {
+    if (r === skip) continue;
+    const d = before.get(r) - r.getBoundingClientRect().top;
+    if (Math.abs(d) < 1) continue;
+    r.animate([{ transform: `translateY(${d}px)` }, { transform: "translateY(0)" }],
+      { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+}
+
+function startDrag(tr, pid, sx, sy) {
+  const body = tr.parentElement;
+  const rect = tr.getBoundingClientRect(), offY = sy - rect.top;
+  const widths = [...tr.children].map(td => td.getBoundingClientRect().width);
+
+  // Floating copy that follows the pointer.
+  const ghost = document.createElement("table");
+  ghost.className = "drag-ghost";
+  ghost.style.width = rect.width + "px";
+  ghost.style.left = rect.left + "px";
+  ghost.style.top = rect.top + "px";
+  const copy = tr.cloneNode(true);
+  copy.removeAttribute("data-id");
+  [...copy.children].forEach((td, i) => { td.style.width = widths[i] + "px"; });
+  const tb = document.createElement("tbody");
+  tb.appendChild(copy);
+  ghost.appendChild(tb);
+  document.body.appendChild(ghost);
+
+  // The original row stays in the list as an empty slot.
+  tr.classList.add("ph");
+  document.body.classList.add("reordering");
+  dragging = true;
+
+  let y = sy;
+  const place = () => {
+    ghost.style.top = (y - offY) + "px";
+    // The first other file row whose middle is below the pointer is where the slot goes.
+    const next = [...body.children].find(r => r !== tr && r.dataset.id && y < r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2) || null;
+    if (next) {
+      if (tr.nextElementSibling === next) return;
+      flip(body, () => body.insertBefore(tr, next), tr);
+    } else {
+      if (body.lastElementChild === tr) return;
+      flip(body, () => body.appendChild(tr), tr);
+    }
+  };
+  place();
+
+  const onMove = ev => { if (ev.pointerId === pid) { y = ev.clientY; place(); } };
+  // Scroll the page when the pointer is near the top or bottom edge.
+  const EDGE = 90;
+  const scroller = setInterval(() => {
+    if (y < EDGE) { scrollBy(0, -12); place(); }
+    else if (y > innerHeight - EDGE) { scrollBy(0, 12); place(); }
+  }, 30);
+
+  const finish = ev => {
+    if (ev.pointerId !== pid) return;
+    removeEventListener("pointermove", onMove);
+    removeEventListener("pointerup", finish);
+    removeEventListener("pointercancel", finish);
+    removeEventListener("contextmenu", blockDefault, true);
+    removeEventListener("selectstart", blockDefault, true);
+    removeEventListener("dragstart", blockDefault, true);
+    clearInterval(scroller);
+    // Glide the copy into the empty slot, then save.
+    const to = tr.getBoundingClientRect(), from = ghost.getBoundingClientRect();
+    const land = () => {
+      ghost.remove();
+      tr.classList.remove("ph");
+      document.body.classList.remove("reordering");
+      dragging = false;
+      saveDrop();
+    };
+    if (reduceMotion) return land();
+    const glide = ghost.animate(
+      [{ transform: "none" }, { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px)` }],
+      { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" });
+    glide.onfinish = land;
+  };
+  addEventListener("pointermove", onMove);
+  addEventListener("pointerup", finish);
+  addEventListener("pointercancel", finish);
+  addEventListener("contextmenu", blockDefault, true);
+  addEventListener("selectstart", blockDefault, true);
+  addEventListener("dragstart", blockDefault, true);
+}
+
+// Saves the order the user dropped the file into. Files that are filtered out keep their slots.
+async function saveDrop() {
+  const cur = decodeURIComponent((location.hash || "").replace(/^#\/files\/?/, ""));
+  const visible = [...document.querySelectorAll("#view tbody[data-drag] tr[data-id]")].map(r => r.dataset.id);
+  const shown = new Set(visible);
+  const all = applyOrder(data.files.filter(f => (f.path || "") === cur), cur).map(f => f.id);
+  let k = 0;
+  const full2 = all.map(id => (shown.has(id) ? visible[k++] : id));
+  const prev = orders[cur];
+  orders[cur] = full2.slice(0, 400);
+  render();
+  try {
+    const r = await fetch("/api/order", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ folder: cur, ids: orders[cur] }),
+    });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Could not save the order");
+  } catch (x) {
+    orders[cur] = prev;
+    alert(x.message);
+    render();
+  }
 }
 
 // ---------- uploads ----------
