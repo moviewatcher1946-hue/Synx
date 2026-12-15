@@ -30,24 +30,21 @@
   var HOLD_RANDOM_MS = 2400;
   // Slide-in delay: a random 0 to 600 ms per block, so blocks do not appear in the cursor's order.
   var STAGGER_MS = 600;
-  // Welcome banner for Synx. Letters are drawn in the same 5-row block style as the old banner.
-  var LETTERS = {
-    S: [' ████ ', '█     ', ' ███  ', '    █ ', '████  '],
-    Y: ['█   █ ', ' █ █  ', '  █   ', '  █   ', '  █   '],
-    N: ['█   █ ', '██  █ ', '█ █ █ ', '█  ██ ', '█   █ '],
-    X: ['█   █ ', ' █ █  ', '  █   ', ' █ █  ', '█   █ ']
-  };
-  function frame(s) { return '|| ' + s + new Array(Math.max(0, 47 - s.length) + 1).join(' ') + ' ||'; }
-  function wordRows(w) {
-    var rows = [];
-    for (var r = 0; r < 5; r++) {
-      var line = '';
-      for (var i = 0; i < w.length; i++) line += LETTERS[w.charAt(i)][r] + '  ';
-      rows.push(frame(line));
-    }
-    return rows;
-  }
-  var BANNER = [frame('')].concat(wordRows('SYNX'), [frame(''), frame('WELCOME TO SYNX'), frame('')]);
+  var BANNER = [
+    '||                                               ||',
+    '||   █   █ █████ █      ████  ███  █   █ █████   ||',
+    '||   █   █ █     █     █     █   █ ██ ██ █       ||',
+    '||   █ █ █ ████  █     █     █   █ █ █ █ ████    ||',
+    '||   ██ ██ █     █     █     █   █ █   █ █       ||',
+    '||   █   █ █████ █████  ████  ███  █   █ █████   ||',
+    '||                                               ||',
+    '||   █████  ███      █████ █   █ █   █ █   █     ||',
+    '||     █   █   █     █      █ █  ██  █  █ █      ||',
+    '||     █   █   █      ████   █   █ █ █   █       ||',
+    '||     █   █   █         █   █   █  ██  █ █      ||',
+    '||     █    ███      █████   █   █   █ █   █     ||',
+    '||                                               ||'
+  ];
   var state = { cell: 100, ox: 0, oy: 0, cols: 0, rows: 0, lit: {}, last: null };
   var GRID_START = [1, 0, 2, 2, 2, 3, 2, 5];
   var ROWS_ACROSS = GRID_START.length;
