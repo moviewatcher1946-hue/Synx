@@ -149,15 +149,21 @@ async function openComic(f,title){
    if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
    else $("pvm").requestFullscreen?.().catch(()=>{});
   };
-  // Swipe left or right to change pages. A mostly vertical move is a scroll, so it is left alone.
+  // Swipe left or right to change pages. The pointer is locked to the page while it moves, so a finger that
+  // drifts off the picture still counts. A mostly vertical move is a scroll, so it is left alone.
   const pg=$("cbzPage");let sx=0,sy=0,sid=null;
-  pg.onpointerdown=e=>{sx=e.clientX;sy=e.clientY;sid=e.pointerId};
-  pg.onpointerup=e=>{
+  pg.onpointerdown=e=>{
+   if(e.button!==0&&e.pointerType==="mouse")return;
+   sx=e.clientX;sy=e.clientY;sid=e.pointerId;
+   try{pg.setPointerCapture(e.pointerId)}catch{}
+  };
+  const endSwipe=e=>{
    if(e.pointerId!==sid)return;sid=null;
    const dx=e.clientX-sx,dy=e.clientY-sy;
-   if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)go(dx<0?1:-1);
+   if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.2)go(dx<0?1:-1);
   };
-  pg.onpointercancel=()=>{sid=null};
+  pg.onpointerup=endSwipe;
+  pg.onpointercancel=e=>{if(e.pointerId===sid)sid=null};
   const key=e=>{
    if($("pvm").hidden){removeEventListener("keydown",key);return}
    if(e.key==="ArrowRight")go(1);else if(e.key==="ArrowLeft")go(-1);
