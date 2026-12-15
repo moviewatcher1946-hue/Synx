@@ -5,18 +5,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Synx Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/css/splash.css">
+<link rel="stylesheet" href="/waking/waking.css">
 <link rel="stylesheet" href="/host/css/host.css">
 <link rel="stylesheet" href="/host/css/extra.css">
 </head>
 <body>
-<div id="splash" class="splash" aria-hidden="true">
-  <div id="spCells" class="sp-cells"></div>
-  <div class="sp-panel">
-    <div class="sp-tag"></div>
-    <div id="spLog" class="sp-log"></div>
-  </div>
+<div id="splash" class="splash" role="status" aria-label="Starting up">
+  <main class="stage">
+    <header class="brand">
+      <svg class="mark" viewBox="0 0 2000 2000" role="img" aria-label="Synx logo"><path fill="currentColor" fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg>
+      <span>Synx</span>
+    </header>
+    <section class="log" id="log" aria-live="polite"><p><time>starting</time>Incoming HTTP request detected ...</p></section>
+    <aside class="note" aria-label="Why this takes a moment">
+      <p>Synx runs on a free instance that spins down when nobody is using it. The first visit starts it again, which takes about a minute.</p>
+      <p>Your files stay in your Google Drive accounts the whole time.</p>
+    </aside>
+    <div class="status" role="status"><span id="statusTxt">Application loading</span></div>
+  </main>
 </div>
 <div class="app" id="app">
   <header class="top">
@@ -41,7 +49,29 @@
 <input type="file" id="pick" multiple hidden>
 <div class="tray" id="tray" hidden></div>
 <div id="pvm" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle"><div class="pvbox"><div class="pvhead"><span id="pvTitle"></span><button id="pvClose" type="button" aria-label="Close preview">Close</button></div><div id="pvBody" class="pvbody"></div></div></div>
-<script src="/js/splash.js"></script>
+<script>
+(async () => {
+  const splash = document.getElementById("splash");
+  const log = document.getElementById("log");
+  const status = document.getElementById("statusTxt");
+  const ready = async () => {
+    try {
+      const r = await fetch("/healthz?_=" + Date.now(), { cache: "no-store" });
+      return r.ok && (await r.text()).trim() === "ok";
+    } catch { return false; }
+  };
+  let ok = await ready();
+  while (!ok) {
+    await new Promise(r => setTimeout(r, 2500));
+    ok = await ready();
+  }
+  const p = document.createElement("p");
+  p.innerHTML = "<time>" + new Date().toLocaleTimeString("en-GB") + "</time>Service is up. Opening Synx ...";
+  log.append(p);
+  status.textContent = "Application ready";
+  setTimeout(() => splash.remove(), 1200);
+})();
+</script>
 <script type="module" src="/host/js/app.js"></script>
 </body>
 </html>
