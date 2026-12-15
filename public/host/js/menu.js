@@ -32,13 +32,13 @@ const playFile = f => openPlayer(f).catch(x => alert(x.message));
 // ---------- styles added through the stylesheet API (the page's security policy blocks <style> tags) ----------
 // Row buttons are hidden: their actions are in the right-click menu.
 // The drive page's selected rows get the same highlight as the Files page.
-// Right-click menus use the classic page's look: square, #0d0d0d panel, hairline border, 36px items.
+// Right-click menus are slim: square, #0d0d0d panel, hairline border, 30px items, 13px text.
 const dashSheet = new CSSStyleSheet();
 dashSheet.insertRule("#view .acts{display:none!important}", 0);
 dashSheet.insertRule("#view tr.picked td{background:rgba(139,92,246,.16)}", 1);
 dashSheet.insertRule("#view tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}", 2);
-dashSheet.insertRule(".ctx{position:fixed;z-index:80;display:flex;flex-direction:column;min-width:220px;padding:16px;background:#0d0d0d;border:.8px solid #4d4d4d;border-radius:0;box-shadow:0 4px 3px rgba(0,0,0,.07),0 2px 2px rgba(0,0,0,.06)}", 3);
-dashSheet.insertRule(".ctx button{display:block;width:100%;height:36px;min-height:36px;padding:8px 12px;margin:0;text-align:left;background:none;border:0;border-radius:0;color:#e3e3e3;font:400 14px/20px Inter,system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.01em;cursor:pointer;white-space:nowrap}", 4);
+dashSheet.insertRule(".ctx{position:fixed;z-index:80;display:flex;flex-direction:column;min-width:170px;padding:4px;background:#0d0d0d;border:.8px solid #4d4d4d;border-radius:0;box-shadow:0 4px 3px rgba(0,0,0,.07),0 2px 2px rgba(0,0,0,.06)}", 3);
+dashSheet.insertRule(".ctx button{display:block;width:100%;height:30px;min-height:30px;padding:4px 10px;margin:0;text-align:left;background:none;border:0;border-radius:0;color:#e3e3e3;font:400 13px/18px Inter,system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.01em;cursor:pointer;white-space:nowrap}", 4);
 dashSheet.insertRule(".ctx button:hover{background:#272727;color:#fff}", 5);
 dashSheet.insertRule(".ctx button.danger{color:#f0989e}", 6);
 dashSheet.insertRule(".ctx button.danger:hover{background:#272727;color:#f0989e}", 7);
