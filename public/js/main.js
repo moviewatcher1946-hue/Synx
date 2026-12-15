@@ -42,9 +42,11 @@ async function deleteOne(f){
  if(state.view==="Shared"||state.view==="Trash")await loadView(state.view);
 }
 
+const previewFile=f=>{if(state.demo)return say("Demo mode: previews use your own files.");openPreview(f)};
+
 initFiles({
  onDelete:deleteOne,
- onPreview:f=>{if(state.demo)return say("Demo mode: previews use your own files.");openPreview(f)},
+ onPreview:previewFile,
  onPlay:f=>{if(state.demo)return say("Demo mode: playback is disabled.");openPlayer(f)},
  onDownload:async f=>{
   if(state.demo)return say("Demo mode: downloads are disabled.");
@@ -54,6 +56,24 @@ initFiles({
   catch(e){if(e.name==="AbortError")say("Download cancelled.");else say(e.message,true)}
  }
 });
+
+// Phones: double-tap a file to preview it. Desktop browsers send a "dblclick" for that, but phones do not,
+// so the taps are counted here. Two taps on the same file within about a third of a second, close together, open it.
+{
+ let last=null;
+ $("files").addEventListener("pointerup",e=>{
+  if(e.pointerType!=="touch")return;
+  if(e.target.closest("input,label,button,[data-more]"))return;
+  const el=e.target.closest("[data-id]");if(!el)return;
+  const id=String(el.dataset.id),now=performance.now(),x=e.clientX,y=e.clientY;
+  if(last&&last.id===id&&now-last.t<350&&Math.hypot(x-last.x,y-last.y)<40){
+   last=null;
+   const f=[...state.files,...state.viewFiles].find(v=>String(v.id)===id);
+   if(f)previewFile(f);
+  }else last={id,t:now,x,y};
+ });
+}
+
 $("logout").onclick=async()=>{try{await api.logout()}catch{}location.href="/login.html"};
 onChange(()=>{
  renderStorage();renderFolders();renderFiles();
