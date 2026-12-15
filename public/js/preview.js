@@ -1,8 +1,8 @@
-import {$,esc,say} from "./utils.js";import {fetchBlob} from "./drive.js";import {playable} from "./player.js";
+import {$,esc,say} from "./utils.js";import {fetchBlob} from "./drive.js";import {playable} from "./player.js";import {api} from "./api.js";
 const IMG={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",bmp:"image/bmp",svg:"image/svg+xml",avif:"image/avif",ico:"image/x-icon"};
 const TXT=new Set("txt md csv tsv json log xml html htm css js mjs ts jsx tsx py java c cpp h hpp cs go rs rb php sh bat ps1 sql yml yaml ini conf toml env".split(" "));
 const MAX_IN_PAGE=80*2**20; // larger files are not pulled into memory
-const CBZ_MAX=400*2**20; // comics are read page by page from one in-memory copy, so they get a bigger limit
+const CBZ_MAX=2**30; // comics are read by byte range, so only the pages on screen are downloaded
 let url=null;
 function close(){const v=$("pvm");v.hidden=true;$("pvBody").innerHTML="";if(url){URL.revokeObjectURL(url);url=null}}
 function show(title,html){$("pvTitle").textContent=title;$("pvBody").innerHTML=html;$("pvm").hidden=false}
@@ -28,61 +28,136 @@ export async function openPreview(f){
  }catch(e){fallback(f,e.message||"Could not load the preview.")}
 }
 
+// ---------- byte ranges from Google Drive ----------
+// A file can be split across several accounts ("parts"). A byte range is read from whichever parts it covers.
+const DRIVE="https://www.googleapis.com/drive/v3/files/";
+const tok={};
+async function accessToken(acc){
+ const c=tok[acc];if(c&&c.exp>Date.now()+6e4)return c.t;
+ const r=await api.token(acc);tok[acc]={t:r.accessToken,exp:Date.now()+r.expiresIn*1000};return r.accessToken;
+}
+const partsOf=file=>file.parts||[{acc:file.acc,id:file.id,bytes:file.bytes}];
+const sizeOf=file=>partsOf(file).reduce((s,p)=>s+(p.bytes??file.bytes),0);
+async function onePart(p,a,b){
+ const r=await fetch(`${DRIVE}${encodeURIComponent(p.id)}?alt=media`,{headers:{Authorization:`Bearer ${await accessToken(p.acc)}`,Range:`bytes=${a}-${b}`}});
+ if(r.status===206)return new Uint8Array(await r.arrayBuffer());
+ if(r.status===200)return new Uint8Array(await r.arrayBuffer()).subarray(a,b+1); // Drive ignored the range and sent the whole part
+ throw new Error(`Google Drive returned ${r.status}`);
+}
+// Bytes from..to (inclusive) of the whole file. Parts are read at the same time.
+async function rangeOf(file,from,to){
+ let base=0;const jobs=[];
+ for(const p of partsOf(file)){
+  const size=p.bytes??file.bytes;
+  const s=Math.max(from,base),e=Math.min(to,base+size-1);
+  if(s<=e)jobs.push({at:s-from,promise:onePart(p,s-base,e-base)});
+  base+=size;
+ }
+ const pieces=await Promise.all(jobs.map(j=>j.promise));
+ if(pieces.length===1)return pieces[0];
+ const out=new Uint8Array(to-from+1);
+ jobs.forEach((j,i)=>out.set(pieces[i],j.at));
+ return out;
+}
+
 // ---------- CBZ comics ----------
-// A CBZ is a ZIP archive of page images. The ZIP is read here directly, and deflated pages are inflated
-// with the browser's built-in DecompressionStream, so no outside library is needed.
+// A CBZ is a ZIP archive of page images. Only the archive's index is read at first, then each page is read
+// when it is shown. Deflated pages are inflated with the browser's built-in DecompressionStream.
 const IMG_PAGE=/\.(jpe?g|png|gif|webp)$/i;
-async function readCbz(blob){
- const buf=new Uint8Array(await blob.arrayBuffer()),dv=new DataView(buf.buffer);
- // The end-of-central-directory record sits in the last 64 KB at most (it can be followed by a comment).
+const damaged=()=>new Error("This comic archive is damaged.");
+async function openCbz(file){
+ const size=sizeOf(file);
+ // The end-of-central-directory record is in the last 64 KB at most (it can be followed by a comment).
+ const tailLen=Math.min(size,65557);
+ const tail=await rangeOf(file,size-tailLen,size-1);
+ const tv=new DataView(tail.buffer,tail.byteOffset,tail.byteLength);
  let e=-1;
- for(let i=buf.length-22;i>=Math.max(0,buf.length-22-65557);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+ for(let i=tail.length-22;i>=0;i--){if(tv.getUint32(i,true)===0x06054b50){e=i;break}}
  if(e<0)throw new Error("This doesn't look like a valid comic (CBZ) file.");
- const count=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);
- if(p===0xffffffff||count===0xffff)throw new Error("This comic uses ZIP64 and can't be read here yet.");
+ const count=tv.getUint16(e+10,true),cdSize=tv.getUint32(e+12,true),cdOff=tv.getUint32(e+16,true);
+ if(cdOff===0xffffffff||count===0xffff)throw new Error("This comic uses ZIP64 and can't be read here yet.");
+ // The central directory lists every file in the archive (names, sizes, positions).
+ const cd=await rangeOf(file,cdOff,cdOff+cdSize-1);
+ const dv=new DataView(cd.buffer,cd.byteOffset,cd.byteLength);
  const td=new TextDecoder("utf-8"),entries=[];
+ let p=0;
  for(let n=0;n<count;n++){
-  if(dv.getUint32(p,true)!==0x02014b50)throw new Error("This comic archive is damaged.");
+  if(dv.getUint32(p,true)!==0x02014b50)throw damaged();
   const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nlen=dv.getUint16(p+28,true),xlen=dv.getUint16(p+30,true),clen=dv.getUint16(p+32,true),loff=dv.getUint32(p+42,true);
-  entries.push({name:td.decode(buf.subarray(p+46,p+46+nlen)),method,csize,loff});
+  entries.push({name:td.decode(cd.subarray(p+46,p+46+nlen)),method,csize,loff});
   p+=46+nlen+xlen+clen;
  }
  return entries
   .filter(en=>IMG_PAGE.test(en.name)&&!en.name.startsWith("__MACOSX/")&&!en.name.split("/").pop().startsWith("."))
   .sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"}))
-  .map(en=>({name:en.name,read:async()=>{
-   if(dv.getUint32(en.loff,true)!==0x04034b50)throw new Error("This comic archive is damaged.");
-   const start=en.loff+30+dv.getUint16(en.loff+26,true)+dv.getUint16(en.loff+28,true);
-   const data=buf.subarray(start,start+en.csize);
-   const mime=/png$/i.test(en.name)?"image/png":/gif$/i.test(en.name)?"image/gif":/webp$/i.test(en.name)?"image/webp":"image/jpeg";
-   if(en.method===0)return new Blob([data],{type:mime});
-   if(en.method===8){
-    const out=new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
-    return new Blob([await new Response(out).arrayBuffer()],{type:mime});
-   }
-   throw new Error("This comic uses a compression method that isn't supported.");
-  }}));
+  .map(en=>({name:en.name,read:()=>readEntry(file,en)}));
 }
+async function readEntry(file,en){
+ const h=await rangeOf(file,en.loff,en.loff+29);
+ const hv=new DataView(h.buffer,h.byteOffset,h.byteLength);
+ if(hv.getUint32(0,true)!==0x04034b50)throw damaged();
+ const start=en.loff+30+hv.getUint16(26,true)+hv.getUint16(28,true);
+ const data=en.csize?await rangeOf(file,start,start+en.csize-1):new Uint8Array(0);
+ const mime=/png$/i.test(en.name)?"image/png":/gif$/i.test(en.name)?"image/gif":/webp$/i.test(en.name)?"image/webp":"image/jpeg";
+ if(en.method===0)return new Blob([data],{type:mime});
+ if(en.method===8){
+  const out=new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Blob([await new Response(out).arrayBuffer()],{type:mime});
+ }
+ throw new Error("This comic uses a compression method that isn't supported.");
+}
+
 async function openComic(f,title){
  if(f.bytes>CBZ_MAX)return fallback(f,"This comic is too large to read here.");
  show(title,`<p class="pvnote">Opening comic…</p>`);
  try{
-  const pages=await readCbz(await fetchBlob(f,"application/octet-stream"));
+  const pages=await openCbz(f);
   if(!pages.length)return fallback(f,"No pages were found in this comic.");
-  let i=0;
-  show(title,`<div class="cbz"><div class="cbzbar"><button type="button" id="cbzPrev">‹ Previous</button><span class="dim" id="cbzPos"></span><button type="button" id="cbzNext">Next ›</button></div><div class="cbzpage"><img class="pvimg" id="cbzImg" alt=""></div></div>`);
+  let i=0,seq=0;
+  show(title,`<div class="cbz"><div class="cbzbar"><button type="button" id="cbzPrev">‹ Previous</button><span id="cbzPos"></span><button type="button" id="cbzFs">Full screen</button><button type="button" id="cbzNext">Next ›</button></div><div class="cbzpage" id="cbzPage"><img class="pvimg" id="cbzImg" alt=""></div></div>`);
+  // Pages already read are kept for a moment, so going back and forth is instant.
+  const cache=new Map();
+  const get=n=>{
+   if(!cache.has(n)){
+    const pr=pages[n].read().catch(err=>{cache.delete(n);throw err});
+    cache.set(n,pr);
+    if(cache.size>8)cache.delete(cache.keys().next().value);
+   }
+   return cache.get(n);
+  };
   const draw=async()=>{
-   const b=await pages[i].read();
+   const my=++seq,img=$("cbzImg");
+   img.style.opacity=".35";
+   const b=await get(i);
+   if(my!==seq||!img.isConnected)return;   // a newer page was asked for meanwhile
    if(url)URL.revokeObjectURL(url);
    url=URL.createObjectURL(b);
-   const img=$("cbzImg");if(!img)return;
-   img.src=url;img.alt=pages[i].name;
-   $("cbzPos").textContent=`Page ${i+1} of ${pages.length}`;
+   img.src=url;img.alt=pages[i].name;img.style.opacity="1";
+   $("cbzPos").textContent=`${i+1} / ${pages.length}`;
    $("cbzPrev").disabled=i===0;$("cbzNext").disabled=i===pages.length-1;
+   // Start reading the next and previous pages while this one is on screen.
+   if(i+1<pages.length)get(i+1).catch(()=>{});
+   if(i>0)get(i-1).catch(()=>{});
   };
   const go=d=>{const n=i+d;if(n<0||n>=pages.length)return;i=n;draw().catch(x=>say(x.message))};
   $("cbzPrev").onclick=()=>go(-1);
   $("cbzNext").onclick=()=>go(1);
+  // Full screen uses the browser's full-screen mode. Phones already show the reader full screen.
+  const fsBtn=$("cbzFs");
+  if(!document.fullscreenEnabled)fsBtn.hidden=true;
+  fsBtn.onclick=()=>{
+   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+   else $("pvm").requestFullscreen?.().catch(()=>{});
+  };
+  // Swipe left or right to change pages. A mostly vertical move is a scroll, so it is left alone.
+  const pg=$("cbzPage");let sx=0,sy=0,sid=null;
+  pg.onpointerdown=e=>{sx=e.clientX;sy=e.clientY;sid=e.pointerId};
+  pg.onpointerup=e=>{
+   if(e.pointerId!==sid)return;sid=null;
+   const dx=e.clientX-sx,dy=e.clientY-sy;
+   if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)go(dx<0?1:-1);
+  };
+  pg.onpointercancel=()=>{sid=null};
   const key=e=>{
    if($("pvm").hidden){removeEventListener("keydown",key);return}
    if(e.key==="ArrowRight")go(1);else if(e.key==="ArrowLeft")go(-1);
@@ -95,5 +170,5 @@ async function openComic(f,title){
 export function initPreview(){
  $("pvClose").onclick=close;
  $("pvm").onclick=e=>{if(e.target.id==="pv")close()};
- addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("pvm").hidden)close()});
+ addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("pvm").hidden&&!document.fullscreenElement)close()});
 }
