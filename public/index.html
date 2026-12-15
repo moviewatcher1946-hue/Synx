@@ -6,11 +6,10 @@
 <title>Synx Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="/host/css/host.css">
-<link rel="stylesheet" href="/host/css/extra.css">
+<link rel="stylesheet" href="css/host.css">
+<link rel="stylesheet" href="css/extra.css">
 </head>
 <body>
-<iframe id="splash" src="/waking/index.html?preview" title="Starting up" style="position:fixed;inset:0;width:100%;height:100%;border:0;z-index:999;background:#141414"></iframe>
 <div class="app" id="app">
   <header class="top">
     <a class="cell logo" href="#/" aria-label="Synx"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h10a4 4 0 0 1 0 8H4M4 8V4M4 16v4"/></svg></a>
@@ -24,7 +23,6 @@
       <button class="cell" id="new" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="hide-s">New</span></button>
       <div class="pop" id="pop" hidden><button id="m-up" type="button">Upload files</button><button id="m-folder" type="button">New folder</button><hr><button id="m-connect" type="button">Connect a drive</button></div>
     </div>
-    <a class="cell hide-s" href="/host/index.html">Classic Synx</a>
     <button class="cell hide-s" id="logout" type="button" title="Sign out">Sign out</button>
     <div class="cell avc"><span class="av g">S</span></div>
   </header>
@@ -34,21 +32,6 @@
 <input type="file" id="pick" multiple hidden>
 <div class="tray" id="tray" hidden></div>
 <div id="pvm" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle"><div class="pvbox"><div class="pvhead"><span id="pvTitle"></span><button id="pvClose" type="button" aria-label="Close preview">Close</button></div><div id="pvBody" class="pvbody"></div></div></div>
-<script>
-(async () => {
-  const splash = document.getElementById("splash");
-  const ready = async () => {
-    try {
-      const r = await fetch("/healthz?_=" + Date.now(), { cache: "no-store" });
-      return r.ok && (await r.text()).trim() === "ok";
-    } catch { return false; }
-  };
-  while (!(await ready())) {
-    await new Promise(r => setTimeout(r, 2500));
-  }
-  setTimeout(() => splash.remove(), 1200);
-})();
-</script>
-<script type="module" src="/host/js/app.js"></script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
