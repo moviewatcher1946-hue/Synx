@@ -6,10 +6,20 @@
 <title>Synx Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/css/splash.css">
 <link rel="stylesheet" href="/host/css/host.css">
 <link rel="stylesheet" href="/host/css/extra.css">
 </head>
 <body>
+<div id="splash" role="status" aria-live="polite">
+  <div class="sp-cells" id="spCells" aria-hidden="true"></div>
+  <div class="sp-top"><div class="sp-brand"><svg viewBox="0 0 2000 2000" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg>Synx</div></div>
+  <div class="sp-log" id="spLog"></div>
+  <div class="sp-bottom">
+    <span class="sp-tag">YOUR DRIVES, POOLED</span>
+    <span class="sp-status"><span class="sp-spin" aria-hidden="true"></span>APPLICATION LOADING</span>
+  </div>
+</div>
 <div class="app" id="app">
   <header class="top">
     <a class="cell logo" href="#/" aria-label="Synx"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h10a4 4 0 0 1 0 8H4M4 8V4M4 16v4"/></svg></a>
@@ -33,6 +43,7 @@
 <input type="file" id="pick" multiple hidden>
 <div class="tray" id="tray" hidden></div>
 <div id="pvm" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle"><div class="pvbox"><div class="pvhead"><span id="pvTitle"></span><button id="pvClose" type="button" aria-label="Close preview">Close</button></div><div id="pvBody" class="pvbody"></div></div></div>
+<script src="/js/splash.js" defer></script>
 <script type="module" src="/host/js/app.js"></script>
 </body>
 </html>
