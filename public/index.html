@@ -6,10 +6,18 @@
 <title>Synx Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/css/splash.css">
 <link rel="stylesheet" href="/host/css/host.css">
 <link rel="stylesheet" href="/host/css/extra.css">
 </head>
 <body>
+<div id="splash" class="splash" aria-hidden="true">
+  <div id="spCells" class="sp-cells"></div>
+  <div class="sp-panel">
+    <div class="sp-tag"></div>
+    <div id="spLog" class="sp-log"></div>
+  </div>
+</div>
 <div class="app" id="app">
   <header class="top">
     <a class="cell logo" href="#/" aria-label="Synx"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h10a4 4 0 0 1 0 8H4M4 8V4M4 16v4"/></svg></a>
@@ -33,6 +41,7 @@
 <input type="file" id="pick" multiple hidden>
 <div class="tray" id="tray" hidden></div>
 <div id="pvm" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle"><div class="pvbox"><div class="pvhead"><span id="pvTitle"></span><button id="pvClose" type="button" aria-label="Close preview">Close</button></div><div id="pvBody" class="pvbody"></div></div></div>
+<script src="/js/splash.js"></script>
 <script type="module" src="/host/js/app.js"></script>
 </body>
 </html>
