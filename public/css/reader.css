@@ -9,10 +9,18 @@
 .cbzbar button:active:not(:disabled){background:var(--side)}
 .cbzbar button:disabled{color:var(--line);border-color:var(--line);cursor:not-allowed}
 #cbzPos{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.cbzpage{display:flex;justify-content:center;width:100%}
+/* Swipe sideways to turn pages; up and down still scroll the page */
+.cbzpage{display:flex;justify-content:center;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#cbzImg{transition:opacity .15s ease}
 
 /* The page: natural proportions, fitted to the window's height on desktop, full width on phones */
-.cbz img.pvimg{display:block;width:auto;height:auto;max-width:100%;max-height:calc(min(86vh,900px) - 150px);object-fit:contain;border-radius:0}
+.cbz img.pvimg{display:block;width:auto;height:auto;max-width:100%;max-height:calc(min(86vh,900px) - 150px);object-fit:contain;border-radius:0;-webkit-user-drag:none}
+
+/* Full screen (the browser's own mode): the page fills the screen */
+.pv:fullscreen{padding:0;background:var(--main)}
+.pv:fullscreen .pvbox{width:100%;height:100%;border:0}
+.pv:fullscreen .pvbody{padding:12px}
+.pv:fullscreen .cbz img.pvimg{max-height:calc(100vh - 130px)}
 
 /* Phones: the preview covers the whole screen, with bigger tap targets */
 @media (max-width:900px){
@@ -23,5 +31,6 @@
  .pvbody{padding:8px 8px calc(env(safe-area-inset-bottom,0px) + 8px)}
  .cbz img.pvimg{width:100%;max-width:100%;max-height:none}
  .cbzbar button{padding:8px 12px}
+ #cbzFs{display:none}
  .pvnote{font-size:15px}
 }
