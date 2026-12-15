@@ -8,6 +8,9 @@
 .app.collapsed .nav span{opacity:0;max-width:0}
 .app.collapsed .side h6,.app.collapsed .promo,.app.collapsed .back,.app.collapsed .sname .t{opacity:0;transition:opacity .15s ease}
 
+/* Small layout helper: a row of controls that wraps */
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
 /* Reorder files: hold a row for half a second, then drag it. */
 tbody[data-drag] tr[data-id]{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background-color .15s}
 tbody[data-drag] tr[data-id]:hover{background:rgba(255,255,255,.035)}
@@ -21,8 +24,18 @@ body.reordering,body.reordering *{cursor:grabbing!important;user-select:none!imp
 tbody[data-drag] tr.picked td{background:rgba(139,92,246,.16)}
 tbody[data-drag] tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}
 .selbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border:1px solid rgba(139,92,246,.45);border-radius:10px;background:rgba(139,92,246,.1);font-size:14px}
-.selbar:empty{display:none}
+.selbar-empty{display:none}
 .selbar .grow{flex:1}
+
+/* Grid view: cards of files and folders */
+.gridfiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:24px}
+.gcard{border:1px solid rgba(255,255,255,.12);padding:12px;cursor:pointer;background:#141414;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background-color .15s,transform .15s ease}
+.gcard:hover{background:#1c1c1c}
+.gcard.picked{outline:2px solid #8b5cf6;outline-offset:-2px;background:rgba(139,92,246,.12)}
+.gthumb{height:96px;display:grid;place-items:center;background:#0d0d0d;color:#c7c7c7}
+.gname{margin-top:10px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f0f0f0}
+.gmeta{font-size:12px;color:#b3b3b3;margin-top:2px}
+.modes{margin:0 0 16px}
 
 /* Right-click menu */
 .ctx{position:fixed;z-index:80;display:flex;flex-direction:column;min-width:200px;padding:6px;background:#16161b;border:1px solid rgba(255,255,255,.12);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
@@ -35,8 +48,8 @@ tbody[data-drag] tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}
 .dlgbox{width:min(540px,100%);max-height:85vh;overflow:auto;background:#0d0d0d;border:1px solid #4d4d4d;padding:20px 22px;border-radius:4px}
 .dlghead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
 .dlghead b{font-size:16px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.dlg input,.dlg select{height:36px;padding:6px 10px;background:#272727;border:1px solid #4d4d4d;color:#f0f0f0;font:inherit;border-radius:4px}
-.dlg .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.dlg input,.dlg select{height:36px;padding:6px 10px;background:#272727;border:1px solid #4d4d4d;color:#f0f0f0;font:inherit;border-radius:4px;min-width:0}
+.dlg input{flex:1}
 .dlg .lbl{font:12px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:#b3b3b3;margin:18px 0 8px}
 .dlg .st{min-height:20px;margin-bottom:10px;color:#b8ffd7;font-size:14px}
 .dlg .st.bad{color:#f0989e}
@@ -96,6 +109,7 @@ tbody[data-drag] tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}
  #cbzFs{display:none}
  tbody[data-drag] tr[data-id]{touch-action:manipulation}
  .app{transition:none}
+ .gridfiles{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 @media (prefers-reduced-motion:reduce){
