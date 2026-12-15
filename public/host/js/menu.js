@@ -1,12 +1,13 @@
 // Extra behaviour for the dashboard that lives outside app.js:
 //  - The file rows have no Download or Trash buttons. Their actions are in the right-click menu.
 //  - The file right-click menu is the classic one: Download, Rename, Share, Properties, Delete.
-//  - On a drive's page: List / Grid toggle, selection, right-click menus, and image thumbnails.
+//  - On a drive's page: List / Grid toggle, selection, right-click menus, and thumbnails (images and comic covers).
 //  - Right-click on a drive card (Download entire drive, Properties).
 //  - Video and audio play in the built-in player: double-click, double-tap, or Play in the file's right-click menu.
 import { api } from "../../js/api.js";
 import { download, fetchBlob } from "../../js/drive.js";
 import { playable, openPlayer, initPlayer } from "../../js/player.js";
+import { comicCover } from "../../js/preview.js";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -69,15 +70,16 @@ const rules = [
 rules.forEach((r, i) => dashSheet.insertRule(r, i));
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, dashSheet];
 
-// ---------- image thumbnails ----------
-// Images are fetched one at a time (three at once at most), only when they scroll into view, and only when
-// they are small enough to be worth it. Each thumbnail is kept, so it is not fetched twice.
+// ---------- thumbnails: images, and the first page of comics ----------
+// Thumbnails are loaded one at a time (three at once at most), only when they scroll into view. Each one is kept,
+// so it is not fetched twice. Images above 15 MB are skipped. Comics read only the pages they need.
 const IMAGE_MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", avif: "image/avif" };
 const THUMB_MAX = 15 * 2 ** 20;
+const extOf = f => String(f.ext || "").toLowerCase();
+const isThumb = f => !!IMAGE_MIME[extOf(f)] || extOf(f) === "cbz";
 const thumbUrl = new Map();
 const thumbQueue = [];
 let thumbActive = 0;
-const extOf = f => String(f.ext || "").toLowerCase();
 function paintThumb(id, url) {
   document.querySelectorAll(`[data-thumb="${CSS.escape(String(id))}"]`).forEach(el => {
     if (el.querySelector("img")) return;
@@ -95,7 +97,8 @@ function pumpThumbs() {
     thumbActive++;
     (async () => {
       try {
-        const b = await fetchBlob(f, IMAGE_MIME[extOf(f)]);
+        const b = extOf(f) === "cbz" ? await comicCover(f) : await fetchBlob(f, IMAGE_MIME[extOf(f)]);
+        if (!b) return;
         const url = URL.createObjectURL(b);
         thumbUrl.set(String(f.id), url);
         paintThumb(f.id, url);
@@ -110,7 +113,8 @@ const thumbWatch = new IntersectionObserver(entries => {
     const id = String(e.target.dataset.thumb);
     if (thumbUrl.has(id)) { paintThumb(id, thumbUrl.get(id)); continue; }
     const f = snapById.get(id);
-    if (!f || !IMAGE_MIME[extOf(f)] || f.bytes > THUMB_MAX) continue;
+    if (!f || !isThumb(f)) continue;
+    if (extOf(f) !== "cbz" && f.bytes > THUMB_MAX) continue;
     if (thumbQueue.some(q => String(q.id) === id)) continue;
     thumbQueue.push(f);
     pumpThumbs();
@@ -163,14 +167,14 @@ async function tagDrivePage() {
   }
   seg.querySelectorAll("button[data-m]").forEach(b => b.classList.toggle("on", b.dataset.m === driveMode));
 
-  // List rows: selectable, with a thumbnail for images
+  // List rows: selectable, with a thumbnail for images and comics
   table.querySelectorAll("tbody tr").forEach(tr => {
     const b = tr.querySelector("button[data-dl]");
     if (!b) return;
     if (!tr.hasAttribute("data-pick")) { tr.setAttribute("data-pick", "1"); tr.setAttribute("data-id", b.dataset.dl); }
     const nm = tr.querySelector(".nm");
     const f = snapById.get(String(b.dataset.dl));
-    if (nm && f && IMAGE_MIME[extOf(f)] && !nm.querySelector("[data-thumb]")) {
+    if (nm && f && isThumb(f) && !nm.querySelector("[data-thumb]")) {
       const t = document.createElement("span");
       t.className = "lthumb";
       t.dataset.thumb = String(f.id);
@@ -188,8 +192,8 @@ async function tagDrivePage() {
       if (!gw) { gw = document.createElement("div"); gw.id = "gridwrap"; table.parentNode.insertBefore(gw, table); }
       gw.dataset.key = key;
       gw.innerHTML = files.map(f => {
-        const isImg = !!IMAGE_MIME[extOf(f)];
-        return `<div class="gcard" data-pick="1" data-id="${esc(f.id)}"><div class="gthumb" ${isImg ? `data-thumb="${esc(f.id)}"` : ""}>${icon}</div><div class="gname">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</div><div class="gmeta">${esc(f.size)} · ${ago(f.modified)}</div></div>`;
+        const thumb = isThumb(f);
+        return `<div class="gcard" data-pick="1" data-id="${esc(f.id)}"><div class="gthumb" ${thumb ? `data-thumb="${esc(f.id)}"` : ""}>${icon}</div><div class="gname">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</div><div class="gmeta">${esc(f.size)} · ${ago(f.modified)}</div></div>`;
       }).join("") || `<div class="empty">No files in this drive.</div>`;
     }
     gw.hidden = false;
