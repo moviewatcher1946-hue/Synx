@@ -1,13 +1,59 @@
+/* Dashboard styles that are not in host.css. Colours match the dashboard (dark, purple accent). */
+
 /* Reorder files: hold a row for half a second, then drag it. */
 tbody[data-drag] tr[data-id]{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background-color .15s}
-tbody[data-drag] tr[data-id]:hover{background:var(--panel2,#18181b)}
-tr.ph{background:var(--panel2,#18181b)}
+tbody[data-drag] tr[data-id]:hover{background:rgba(255,255,255,.035)}
+tr.ph{background:rgba(255,255,255,.035)}
 tr.ph td{visibility:hidden}
 body.reordering,body.reordering *{cursor:grabbing!important;user-select:none!important}
-.drag-ghost{position:fixed;z-index:60;margin:0;pointer-events:none;display:table;table-layout:fixed;border-collapse:collapse;background:var(--panel,#111113);border:1px solid var(--accent,#8b5cf6);border-radius:10px;box-shadow:0 18px 40px rgba(0,0,0,.55);opacity:.97;transform:rotate(-.6deg) scale(1.01)}
+.drag-ghost{position:fixed;z-index:60;margin:0;pointer-events:none;display:table;table-layout:fixed;border-collapse:collapse;background:#16161b;border:1px solid #8b5cf6;border-radius:10px;box-shadow:0 18px 40px rgba(0,0,0,.55);opacity:.97;transform:rotate(-.6deg) scale(1.01)}
 .drag-ghost td{padding:10px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* Button animations: a small lift on hover, a press on click, and a light sweep across every button. */
+/* Selection: a left-click picks a file; Ctrl/Cmd-click adds one; Shift-click picks a range */
+tbody[data-drag] tr.picked td{background:rgba(139,92,246,.16)}
+tbody[data-drag] tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}
+.selbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border:1px solid rgba(139,92,246,.45);border-radius:10px;background:rgba(139,92,246,.1);font-size:14px}
+.selbar:empty{display:none}
+.selbar .grow{flex:1}
+
+/* Right-click menu */
+.ctx{position:fixed;z-index:80;display:flex;flex-direction:column;min-width:200px;padding:6px;background:#16161b;border:1px solid rgba(255,255,255,.12);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.ctx button{display:block;width:100%;min-height:36px;padding:8px 12px;text-align:left;background:none;border:0;border-radius:6px;color:#e8e8ee;font:inherit;font-size:14px;cursor:pointer}
+.ctx button:hover{background:rgba(255,255,255,.08)}
+.ctx button.danger{color:#f0989e}
+
+/* Preview window (files) */
+.pv{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px}
+.pv[hidden]{display:none}
+.pvbox{width:min(960px,100%);height:min(86vh,900px);display:flex;flex-direction:column;background:#111113;border:1px solid rgba(255,255,255,.12);border-radius:14px;overflow:hidden}
+.pvhead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid rgba(255,255,255,.1);color:#fff}
+.pvhead span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#pvClose{min-height:36px;min-width:44px;padding:6px 12px;background:transparent;border:1px solid rgba(255,255,255,.3);color:#e8e8ee;border-radius:8px;cursor:pointer}
+.pvbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px}
+.pvimg{max-width:100%;max-height:100%;object-fit:contain}
+.pvframe{width:100%;height:100%;border:0;background:#fff}
+.pvtxt{width:100%;margin:0;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;color:#e8e8ee}
+.pvnote{margin:8px 0;font-size:14px;color:#a9a9b3;text-align:center}
+.pvnote a{color:#c4a8ff}
+.props{width:100%;border-collapse:collapse;font-size:14px}
+.props th{text-align:left;padding:8px 14px 8px 0;font-weight:500;color:#a9a9b3;white-space:nowrap;vertical-align:top}
+.props td{padding:8px 0;color:#f0f0f0;word-break:break-word}
+
+/* Comic reader (CBZ) */
+.cbz{width:100%;display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.cbzbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.cbzbar button{min-height:40px;min-width:40px;padding:8px 14px;background:transparent;border:1px solid rgba(255,255,255,.3);color:#e8e8ee;border-radius:8px;font:inherit;font-size:14px;cursor:pointer}
+.cbzbar button:hover:not(:disabled){background:rgba(255,255,255,.08)}
+.cbzbar button:disabled{color:#55555f;border-color:#33333b;cursor:not-allowed}
+#cbzPos{font-size:13px;color:#a9a9b3;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cbzpage{display:flex;justify-content:center;width:100%;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+#cbzImg{transition:opacity .15s ease}
+.cbz img.pvimg{display:block;width:auto;height:auto;max-width:100%;max-height:calc(min(86vh,900px) - 150px);object-fit:contain;-webkit-user-drag:none}
+.pv:fullscreen{padding:0;background:#0b0b0d}
+.pv:fullscreen .pvbox{width:100%;height:100%;border:0;border-radius:0}
+.pv:fullscreen .cbz img.pvimg{max-height:calc(100vh - 130px)}
+
+/* Animations: a small lift on hover, a press on click, and a light sweep across every button. */
 .btn{position:relative;overflow:hidden;transition:transform .15s ease,box-shadow .2s ease,background-color .2s ease,border-color .2s ease,color .2s ease}
 .btn::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.22) 50%,transparent 70%);transform:translateX(-120%);transition:transform .6s ease;pointer-events:none}
 .btn:hover:not(:disabled){transform:translateY(-1px)}
@@ -17,6 +63,19 @@ body.reordering,body.reordering *{cursor:grabbing!important;user-select:none!imp
 .seg button{transition:transform .15s ease,background-color .2s ease,color .2s ease}
 .seg button:hover{transform:translateY(-1px)}
 .seg button:active{transform:scale(.96)}
+
+/* Phones: bigger tap targets and a full-screen preview */
+@media (max-width:900px){
+ .btn{min-height:44px}
+ .pv{padding:0}
+ .pvbox{width:100%;height:100%;border:0;border-radius:0}
+ .pvhead{padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px}
+ #pvClose{min-height:44px}
+ .cbz img.pvimg{width:100%;max-height:none}
+ .cbzbar button{min-height:44px}
+ #cbzFs{display:none}
+ tbody[data-drag] tr[data-id]{touch-action:manipulation}
+}
 
 @media (prefers-reduced-motion:reduce){
  .btn,.btn::after,.seg button,tbody[data-drag] tr[data-id]{transition:none!important;transform:none!important}
