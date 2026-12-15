@@ -1,11 +1,11 @@
 // Extra behaviour for the dashboard that lives outside app.js:
 //  - The file rows have no Download or Trash buttons. Their actions are in the right-click menu.
 //  - The file right-click menu is the classic one: Download, Rename, Share, Properties, Delete.
-//  - Left-click selection and right-click menus on a drive's own page (the drive's file list).
+//  - On a drive's page: List / Grid toggle, selection, right-click menus, and image thumbnails.
 //  - Right-click on a drive card (Download entire drive, Properties).
 //  - Video and audio play in the built-in player: double-click, double-tap, or Play in the file's right-click menu.
 import { api } from "../../js/api.js";
-import { download } from "../../js/drive.js";
+import { download, fetchBlob } from "../../js/drive.js";
 import { playable, openPlayer, initPlayer } from "../../js/player.js";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,30 +28,116 @@ overviewData().catch(() => {});
 
 const PICKS = "#view [data-pick][data-id]";
 const playFile = f => openPlayer(f).catch(x => alert(x.message));
+const ago = s => { if (!s) return "—"; const m = Math.max(1, Math.round((Date.now() - new Date(s)) / 6e4)); return m < 60 ? m + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; };
 
 // ---------- styles added through the stylesheet API (the page's security policy blocks <style> tags) ----------
-// Row buttons are hidden: their actions are in the right-click menu.
-// The drive page's selected rows get the same highlight as the Files page.
-// Right-click menus are slim: square, #0d0d0d panel, hairline border, 30px items, 13px text.
 const dashSheet = new CSSStyleSheet();
-dashSheet.insertRule("#view .acts{display:none!important}", 0);
-dashSheet.insertRule("#view tr.picked td{background:rgba(139,92,246,.16)}", 1);
-dashSheet.insertRule("#view tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}", 2);
-dashSheet.insertRule(".ctx{position:fixed;z-index:80;display:flex;flex-direction:column;min-width:170px;padding:4px;background:#0d0d0d;border:.8px solid #4d4d4d;border-radius:0;box-shadow:0 4px 3px rgba(0,0,0,.07),0 2px 2px rgba(0,0,0,.06)}", 3);
-dashSheet.insertRule(".ctx button{display:block;width:100%;height:30px;min-height:30px;padding:4px 10px;margin:0;text-align:left;background:none;border:0;border-radius:0;color:#e3e3e3;font:400 13px/18px Inter,system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.01em;cursor:pointer;white-space:nowrap}", 4);
-dashSheet.insertRule(".ctx button:hover{background:#272727;color:#fff}", 5);
-dashSheet.insertRule(".ctx button.danger{color:#f0989e}", 6);
-dashSheet.insertRule(".ctx button.danger:hover{background:#272727;color:#f0989e}", 7);
+const rules = [
+  // Row buttons are hidden: their actions are in the right-click menu.
+  "#view .acts{display:none!important}",
+  // Selected rows and cards
+  "#view tr.picked td{background:rgba(139,92,246,.16)}",
+  "#view tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}",
+  // Selection bar: readable buttons (they were too dim)
+  "#selbar{margin:0 0 12px}",
+  "#selbar .btn{min-height:30px;padding:4px 12px;font-size:13px;line-height:18px;color:#f0f0f0;background:transparent;border:.8px solid rgba(255,255,255,.55);border-radius:0}",
+  "#selbar .btn:hover:not(:disabled){background:#272727;border-color:#fff;color:#fff}",
+  "#selbar .btn.dng{color:#f0989e;border-color:rgba(240,152,158,.6)}",
+  "#selbar .btn.dng:hover:not(:disabled){background:#272727;border-color:#f0989e;color:#f0989e}",
+  // Right-click menus: slim, square, #0d0d0d panel
+  ".ctx{position:fixed;z-index:80;display:flex;flex-direction:column;min-width:170px;padding:4px;background:#0d0d0d;border:.8px solid #4d4d4d;border-radius:0;box-shadow:0 4px 3px rgba(0,0,0,.07),0 2px 2px rgba(0,0,0,.06)}",
+  ".ctx button{display:block;width:100%;height:30px;min-height:30px;padding:4px 10px;margin:0;text-align:left;background:none;border:0;border-radius:0;color:#e3e3e3;font:400 13px/18px Inter,system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.01em;cursor:pointer;white-space:nowrap}",
+  ".ctx button:hover{background:#272727;color:#fff}",
+  ".ctx button.danger{color:#f0989e}",
+  ".ctx button.danger:hover{background:#272727;color:#f0989e}",
+  // List / Grid toggle on a drive's page
+  ".modeseg{display:inline-flex;border:.8px solid #4d4d4d;margin:0 0 14px}",
+  ".modeseg button{height:30px;padding:4px 14px;background:none;border:0;color:#c7c7c7;font:500 13px/18px Inter,system-ui,sans-serif;cursor:pointer}",
+  ".modeseg button.on{background:#2a0052;color:#fff}",
+  ".modeseg button:hover:not(.on){color:#fff}",
+  // Thumbnails
+  ".thumbimg{width:100%;height:100%;object-fit:cover;display:block}",
+  ".lthumb{width:34px;height:34px;flex:none;display:inline-grid;place-items:center;margin-right:10px;overflow:hidden;background:#141414;color:#8a8a8a;vertical-align:middle}",
+  ".lthumb .thumbimg{width:34px;height:34px}",
+  ".gthumb{height:120px;display:grid;place-items:center;background:#0d0d0d;color:#8a8a8a;overflow:hidden}",
+  "#gridwrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:24px}",
+  "#gridwrap .gcard{border:.8px solid #4d4d4d;background:#141414;cursor:pointer;padding:10px}",
+  "#gridwrap .gcard:hover{background:#1c1c1c}",
+  "#gridwrap .gname{margin-top:10px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#f0f0f0}",
+  "#gridwrap .gmeta{font-size:12px;color:#b3b3b3;margin-top:2px}",
+];
+rules.forEach((r, i) => dashSheet.insertRule(r, i));
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, dashSheet];
 
-// ---------- drive pages: make the file rows selectable, like the Files page ----------
-// The drive page's rows carry a Download button with the file's id. That id is copied onto the row so the
-// selection and right-click code in app.js can use it.
+// ---------- image thumbnails ----------
+// Images are fetched one at a time (three at once at most), only when they scroll into view, and only when
+// they are small enough to be worth it. Each thumbnail is kept, so it is not fetched twice.
+const IMAGE_MIME = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", avif: "image/avif" };
+const THUMB_MAX = 15 * 2 ** 20;
+const thumbUrl = new Map();
+const thumbQueue = [];
+let thumbActive = 0;
+const extOf = f => String(f.ext || "").toLowerCase();
+function paintThumb(id, url) {
+  document.querySelectorAll(`[data-thumb="${CSS.escape(String(id))}"]`).forEach(el => {
+    if (el.querySelector("img")) return;
+    const img = document.createElement("img");
+    img.className = "thumbimg";
+    img.alt = "";
+    img.src = url;
+    el.textContent = "";
+    el.appendChild(img);
+  });
+}
+function pumpThumbs() {
+  while (thumbActive < 3 && thumbQueue.length) {
+    const f = thumbQueue.shift();
+    thumbActive++;
+    (async () => {
+      try {
+        const b = await fetchBlob(f, IMAGE_MIME[extOf(f)]);
+        const url = URL.createObjectURL(b);
+        thumbUrl.set(String(f.id), url);
+        paintThumb(f.id, url);
+      } catch {} finally { thumbActive--; pumpThumbs(); }
+    })();
+  }
+}
+const thumbWatch = new IntersectionObserver(entries => {
+  for (const e of entries) {
+    if (!e.isIntersecting) continue;
+    thumbWatch.unobserve(e.target);
+    const id = String(e.target.dataset.thumb);
+    if (thumbUrl.has(id)) { paintThumb(id, thumbUrl.get(id)); continue; }
+    const f = snapById.get(id);
+    if (!f || !IMAGE_MIME[extOf(f)] || f.bytes > THUMB_MAX) continue;
+    if (thumbQueue.some(q => String(q.id) === id)) continue;
+    thumbQueue.push(f);
+    pumpThumbs();
+  }
+}, { rootMargin: "200px" });
+function watchThumbs(root) {
+  root.querySelectorAll("[data-thumb]:not([data-watch])").forEach(el => {
+    el.dataset.watch = "1";
+    thumbWatch.observe(el);
+  });
+}
+
+// ---------- drive pages: List / Grid, selection, thumbnails ----------
 const view = document.getElementById("view");
-function tagDrivePage() {
-  if (!location.hash.startsWith("#/drive/")) return;
+const KEY = "synx.mode";
+let driveMode = localStorage.getItem(KEY) === "grid" ? "grid" : "list";
+const driveKey = () => { const m = /^#\/drive\/(.+)$/.exec(location.hash); return m ? decodeURIComponent(m[1]) : null; };
+const icon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>`;
+
+async function tagDrivePage() {
+  const k = driveKey();
+  if (!k) return;
   const table = view.querySelector("table.tall");
   if (!table) return;
+  const data = await overviewData().catch(() => null);
+  if (!data) return;
+
   // The bar above the list (filled in by app.js when files are selected)
   if (!document.getElementById("selbar")) {
     const bar = document.createElement("div");
@@ -59,15 +145,65 @@ function tagDrivePage() {
     bar.className = "selbar-empty";
     table.parentNode.insertBefore(bar, table);
   }
+  // List / Grid toggle
+  let seg = document.getElementById("drivemode");
+  if (!seg) {
+    seg = document.createElement("div");
+    seg.id = "drivemode";
+    seg.className = "modeseg";
+    seg.innerHTML = `<button type="button" data-m="list">List</button><button type="button" data-m="grid">Grid</button>`;
+    seg.addEventListener("click", e => {
+      const b = e.target.closest("button[data-m]");
+      if (!b) return;
+      driveMode = b.dataset.m;
+      localStorage.setItem(KEY, driveMode);
+      tagDrivePage();
+    });
+    table.parentNode.insertBefore(seg, table);
+  }
+  seg.querySelectorAll("button[data-m]").forEach(b => b.classList.toggle("on", b.dataset.m === driveMode));
+
+  // List rows: selectable, with a thumbnail for images
   table.querySelectorAll("tbody tr").forEach(tr => {
     const b = tr.querySelector("button[data-dl]");
-    if (b && !tr.hasAttribute("data-pick")) {
-      tr.setAttribute("data-pick", "1");
-      tr.setAttribute("data-id", b.dataset.dl);
+    if (!b) return;
+    if (!tr.hasAttribute("data-pick")) { tr.setAttribute("data-pick", "1"); tr.setAttribute("data-id", b.dataset.dl); }
+    const nm = tr.querySelector(".nm");
+    const f = snapById.get(String(b.dataset.dl));
+    if (nm && f && IMAGE_MIME[extOf(f)] && !nm.querySelector("[data-thumb]")) {
+      const t = document.createElement("span");
+      t.className = "lthumb";
+      t.dataset.thumb = String(f.id);
+      t.innerHTML = icon;
+      nm.insertBefore(t, nm.firstChild);
     }
   });
+
+  // Grid: the same files as cards. The table is hidden while the grid shows.
+  let gw = document.getElementById("gridwrap");
+  if (driveMode === "grid") {
+    const files = data.files.filter(f => (f.acc === k || f.parts?.some(p => p.acc === k)));
+    const key = k + "|" + files.length;
+    if (!gw || gw.dataset.key !== key) {
+      if (!gw) { gw = document.createElement("div"); gw.id = "gridwrap"; table.parentNode.insertBefore(gw, table); }
+      gw.dataset.key = key;
+      gw.innerHTML = files.map(f => {
+        const isImg = !!IMAGE_MIME[extOf(f)];
+        return `<div class="gcard" data-pick="1" data-id="${esc(f.id)}"><div class="gthumb" ${isImg ? `data-thumb="${esc(f.id)}"` : ""}>${icon}</div><div class="gname">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</div><div class="gmeta">${esc(f.size)} · ${ago(f.modified)}</div></div>`;
+      }).join("") || `<div class="empty">No files in this drive.</div>`;
+    }
+    gw.hidden = false;
+    table.style.display = "none";
+    watchThumbs(gw);
+  } else {
+    if (gw) gw.hidden = true;
+    table.style.display = "";
+  }
+  watchThumbs(table);
 }
-new MutationObserver(tagDrivePage).observe(view, { childList: true, subtree: true });
+// Runs after every change app.js makes to the page, and after its own changes. Each step checks what is
+// already there first, so it settles without looping.
+new MutationObserver(() => { tagDrivePage(); }).observe(view, { childList: true, subtree: true });
 addEventListener("hashchange", () => setTimeout(tagDrivePage, 0));
 
 // ---------- double-click and double-tap: play video and audio ----------
@@ -76,7 +212,7 @@ document.addEventListener("dblclick", e => {
   const row = e.target.closest(PICKS);
   if (!row || e.target.closest("button,a,input,label")) return;
   const f = snapById.get(row.dataset.id);
-  if (!f || !playable(String(f.ext || "").toLowerCase())) return;
+  if (!f || !playable(extOf(f))) return;
   e.stopImmediatePropagation();
   e.preventDefault();
   playFile(f);
@@ -88,7 +224,7 @@ document.addEventListener("pointerup", e => {
   const row = e.target.closest(PICKS);
   if (!row || e.target.closest("button,a,input,label")) { lastTap = null; return; }
   const f = snapById.get(row.dataset.id);
-  if (!f || !playable(String(f.ext || "").toLowerCase())) return;
+  if (!f || !playable(extOf(f))) return;
   const now = performance.now();
   if (lastTap && lastTap.id === row.dataset.id && now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
     lastTap = null;
@@ -117,7 +253,7 @@ new MutationObserver(muts => {
       }
     }
     const f = ctxId && snapById.get(ctxId);
-    if (!f || !playable(String(f.ext || "").toLowerCase())) continue;
+    if (!f || !playable(extOf(f))) continue;
     const b = document.createElement("button");
     b.type = "button";
     b.setAttribute("role", "menuitem");
