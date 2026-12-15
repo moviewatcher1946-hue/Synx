@@ -2,135 +2,37 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Synx</title>
-<link rel="stylesheet" href="/css/render.css">
-<link rel="stylesheet" href="/css/render-motion.css">
-<link rel="stylesheet" href="/css/reader.css">
-<link rel="stylesheet" href="/css/folders.css">
-<link rel="stylesheet" href="/css/topbar.css">
-<link rel="stylesheet" href="/css/splash.css">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synx Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/host/css/host.css">
+<link rel="stylesheet" href="/host/css/extra.css">
 </head>
 <body>
-<div id="splash" role="status" aria-live="polite">
-  <div class="sp-cells" id="spCells" aria-hidden="true"></div>
-  <div class="sp-top"><div class="sp-brand"><svg viewBox="0 0 2000 2000" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg>Synx</div></div>
-  <div class="sp-log" id="spLog"></div>
-  <div class="sp-bottom">
-    <span class="sp-tag">YOUR DRIVES, POOLED</span>
-    <span class="sp-status"><span class="sp-spin" aria-hidden="true"></span>APPLICATION LOADING</span>
-  </div>
+<div class="app" id="app">
+  <header class="top">
+    <a class="cell logo" href="#/" aria-label="Synx"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 8h10a4 4 0 0 1 0 8H4M4 8V4M4 16v4"/></svg></a>
+    <button class="cell ws" id="ws" type="button"><span class="av">S</span><span class="wn">My Drives</span><span class="chev">⌃⌄</span></button>
+    <button class="cell burger" id="menu" type="button" aria-label="Menu">☰</button>
+    <div class="crumb" id="crumb"></div>
+    <label class="palin"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search your drives for a file, folder or drive…" autocomplete="off"></label>
+    <div class="spacer"></div>
+    <button class="cell srch" id="sbtn" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="st">Search</span><kbd>⌃ K</kbd></button>
+    <div class="menuwrap">
+      <button class="cell" id="new" type="button"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span class="hide-s">New</span></button>
+      <div class="pop" id="pop" hidden><button id="m-up" type="button">Upload files</button><button id="m-folder" type="button">New folder</button><hr><button id="m-connect" type="button">Connect a drive</button></div>
+    </div>
+    <a class="cell" href="/host/index.html">Classic Synx</a>
+    <button class="cell hide-s" id="logout" type="button" title="Sign out">Sign out</button>
+    <div class="cell avc"><span class="av g">S</span></div>
+  </header>
+  <nav class="side" id="side"></nav>
+  <main><div class="wrap" id="view"></div></main>
 </div>
-<div class="app">
-  <div class="side">
-    <div class="brand"><span class="logo"><svg class="synx-mark" viewBox="0 0 2000 2000" role="img" aria-label="Synx logo"><path fill="currentColor" fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg></span>Synx</div>
-    <section class="store"><div class="st">Storage <span id="stTxt" class="num"></span></div><div class="seg" id="seg"></div><div class="legend" id="legend"></div></section>
-    <div class="sxhead">Navigate</div>
-    <nav id="nav"></nav>
-    <div class="grow"></div>
-    <div class="sxhead">Account</div>
-    <div class="actions">
-      <button class="btn go" id="upBtn"><svg class="i" viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.96A6 6 0 0118 9.5 4.3 4.3 0 0117.5 18H7zm5-9l-3 3h2v3h2v-3h2z"/></svg>Upload</button>
-      <a class="btn" href="/api/accounts/connect"><svg class="i" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 5h7l2 2h9v12H3zM11 10h2v2h2v2h-2v2h-2v-2H9v-2h2z"/></svg>Connect account</a>
-    </div>
-    <div class="legal"><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><button id="logout">Sign out</button></div>
-  </div>
-  <main>
-    <header class="sxbar">
-      <div class="sxbar-l">
-        <span class="sxlogo"><svg viewBox="0 0 2000 2000" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M1997 1636 L1480 1879 L1522 1999 L1999 1999 L1999 1641 Z M1289 0 L725 1 L0 1943 L0 1999 L604 1999 L645 1884 L649 1876 L656 1868 L671 1859 L681 1857 L1101 1856 L1373 1341 L874 1341 L858 1334 L848 1324 L843 1315 L841 1308 L842 1288 L1057 666 L1070 633 L1399 1253 L1405 1268 L1405 1274 L1999 1273 L1999 913 L1117 498 Z"/></svg></span>
-        <button class="sxws" type="button" aria-label="Workspace">
-          <span class="sxav" aria-hidden="true">S</span>
-          <span class="sxwsname">My drives</span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5-5 5 5H7zm0 4h10l-5 5-5-5z"/></svg>
-        </button>
-        <div class="sxcrumbs">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm0 2a8 8 0 016.9 4H5.1A8 8 0 0112 4zm-8 8a8 8 0 018-8 8 8 0 018 8h-2a6 6 0 00-6-6 6 6 0 00-6 6H4z"/></svg>
-          <span class="sep">/</span>
-          <b>Drives</b>
-        </div>
-      </div>
-      <div class="sxbar-r">
-        <button class="sxbtn hide-sm" type="button" data-slash>Search <kbd>/</kbd></button>
-        <button class="sxbtn go" type="button" data-fwd="upBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>New</button>
-        <a class="sxbtn hide-sm" href="/api/accounts/connect"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>Add account</a>
-        <button class="sxicon" type="button" aria-label="Help">?</button>
-        <span class="sxav me" aria-hidden="true">M</span>
-      </div>
-    </header>
-    <header class="top"><h1>Dashboard</h1><p>Your connected Drive accounts, pooled.</p></header>
-    <div id="demoBar" class="demo" hidden>Sample data. Sign in to see and manage your own accounts.</div>
-    <div class="drop" id="drop">
-      <div>Drag and drop your files here to start uploading</div>
-      <div class="or">OR</div>
-      <button class="btn go" id="browse"><svg class="i" viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.96A6 6 0 0118 9.5 4.3 4.3 0 0117.5 18H7zm5-9l-3 3h2v3h2v-3h2z"/></svg>Upload</button>
-      <input type="file" id="file" multiple hidden>
-      <input type="file" id="dir" webkitdirectory directory multiple hidden>
-      <div class="up" id="bar" hidden>
-        <div class="donut" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100">
-          <svg class="sp" viewBox="0 0 16 17" aria-hidden="true"><path d="M4.99787 2.74907C5.92398 2.26781 6.95232 2.01691 7.99583 2.01758V3.01758C7.10643 3.01768 6.23035 3.23389 5.44287 3.64765C4.6542 4.06203 3.97808 4.66213 3.47279 5.39621C2.9675 6.13029 2.64821 6.97632 2.54245 7.86138C2.51651 8.07844 2.5036 8.29625 2.50359 8.51367H1.49585C1.49602 8.23118 1.51459 7.94821 1.55177 7.66654C1.68858 6.62997 2.07326 5.64172 2.67319 4.78565C3.27311 3.92958 4.07056 3.23096 4.99787 2.74907Z"/><path d="M8 14.0137C11.0376 14.0137 13.5 11.5512 13.5 8.51367C13.5 5.47611 11.0376 3.01367 8 3.01367C4.96243 3.01367 2.5 5.47611 2.5 8.51367C2.5 11.5512 4.96243 14.0137 8 14.0137ZM8 15.0137C11.5899 15.0137 14.5 12.1035 14.5 8.51367C14.5 4.92382 11.5899 2.01367 8 2.01367C4.41015 2.01367 1.5 4.92382 1.5 8.51367C1.5 12.1035 4.41015 15.0137 8 15.0137Z"/></svg>
-          <svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1C6.61553 1 5.26216 1.41054 4.11101 2.17971C2.95987 2.94888 2.06266 4.04213 1.53285 5.32122C1.00303 6.6003 0.86441 8.00776 1.13451 9.36563C1.4046 10.7235 2.07129 11.9708 3.05026 12.9497C4.02922 13.9287 5.2765 14.5954 6.63437 14.8655C7.99224 15.1356 9.3997 14.997 10.6788 14.4672C11.9579 13.9373 13.0511 13.0401 13.8203 11.889C14.5895 10.7378 15 9.38447 15 8C15 6.14348 14.2625 4.36301 12.9497 3.05025C11.637 1.7375 9.85652 1 8 1ZM7 10.7954L4.5 8.2954L5.2953 7.5L7 9.2046L10.705 5.5L11.5029 6.29295L7 10.7954Z"/></svg>
-          <div class="tbar"><i></i></div>
-          <b>0%</b>
-        </div>
-        <div class="stats">
-          <div><b id="sSpeed">&ndash;</b><span>speed</span></div>
-          <div><b id="sEta">&ndash;</b><span>left</span></div>
-          <div><b id="sFiles">0</b><span>files</span></div>
-          <div class="bad" id="sBadBox" hidden><b id="sBad">0</b><span>failed</span></div>
-        </div>
-      </div>
-      <div id="note"></div>
-    </div>
-    <div class="sec" id="foldersSec"><h2>Drives</h2><div class="tl" id="vF"></div></div>
-    <div class="folders" id="folders"></div>
-    <div class="hint" id="hint">Select a drive to see its files.</div>
-    <section id="filesSec" hidden>
-      <button class="btn ghost" id="backF" type="button">&larr; Drives</button>
-      <div class="sec">
-        <h2 id="filesTitle">Files</h2>
-        <div class="tl">
-          <span class="search"><input id="q" type="search" placeholder="Search files" aria-label="Search files"></span>
-          <div class="tabs"><button class="tab on" data-f="all">All</button><button class="tab" data-f="pool">Pooled</button><button class="tab" data-f="drive">In Drive</button></div>
-          <span id="vP"></span>
-        </div>
-      </div>
-      <div class="bulk" id="bulk" hidden></div>
-      <div class="files" id="files"></div>
-    </section>
-  </main>
-</div>
-<button class="fab" id="fab" aria-label="Open assistant"><svg class="i" viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>Ask</button>
-<aside class="assist" id="assist" aria-label="Assistant">
-  <div class="ah"><span>Assistant</span><button class="del" id="close" aria-label="Close assistant">Close</button></div>
-  <div id="log"></div>
-  <form id="chat"><input id="p" placeholder="Ask about your files" autocomplete="off" aria-label="Message the assistant"><button class="btn go" type="submit">Send</button></form>
-</aside>
-<dialog id="player" aria-label="Video player">
-  <div class="pl-head"><span id="plTitle"></span><button class="pl-x" id="plClose" aria-label="Close player">Close</button></div>
-  <div class="pl-stage" id="plStage">
-    <video id="pv" playsinline preload="metadata"></video>
-    <div class="pl-spin" id="plSpin" hidden aria-hidden="true"><i></i></div>
-    <button class="pl-big" id="plBig" aria-label="Play"></button>
-    <div class="pl-ctrl" id="plCtrl">
-      <div class="pl-seek"><input type="range" id="plSeek" min="0" max="1000" value="0" step="1" aria-label="Seek"></div>
-      <div class="pl-row">
-        <button class="pl-b" id="plPlay" aria-label="Play"></button>
-        <button class="pl-b" id="plBack" aria-label="Back 10 seconds"></button>
-        <button class="pl-b" id="plFwd" aria-label="Forward 10 seconds"></button>
-        <span class="pl-time" id="plTime">0:00 / 0:00</span>
-        <span class="pl-grow"></span>
-        <input type="range" id="plVol" min="0" max="1" step="0.05" value="1" aria-label="Volume">
-        <select id="plRate" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
-        <button class="pl-b" id="plFs" aria-label="Full screen"></button>
-      </div>
-    </div>
-  </div>
-  <p class="pl-info" id="plInfo"></p>
-</dialog>
-<div id="pvm" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle"><div class="pvbox"><div class="pvhead"><span id="pvTitle"></span><button class="del" id="pvClose" aria-label="Close preview">Close</button></div><div id="pvBody" class="pvbody"></div></div></div>
-<script src="/js/topbar.js" defer></script>
-<script src="/js/splash.js" defer></script>
-<script type="module" src="/js/main.js"></script>
+<input type="file" id="pick" multiple hidden>
+<div class="tray" id="tray" hidden></div>
+<div id="pvm" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle"><div class="pvbox"><div class="pvhead"><span id="pvTitle"></span><button id="pvClose" type="button" aria-label="Close preview">Close</button></div><div id="pvBody" class="pvbody"></div></div></div>
+<script type="module" src="/host/js/app.js"></script>
 </body>
 </html>
