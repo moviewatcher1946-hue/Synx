@@ -1,4 +1,5 @@
 // Extra behaviour for the dashboard that lives outside app.js:
+//  - Left-click selection and right-click menus on a drive's own page (the drive's file list).
 //  - Right-click on a drive card (Download entire drive, Properties).
 //  - Video and audio play in the built-in player: double-click, double-tap, or Play in the file's right-click menu.
 import { api } from "../../js/api.js";
@@ -25,6 +26,37 @@ overviewData().catch(() => {});
 
 const PICKS = "#view [data-pick][data-id]";
 const playFile = f => openPlayer(f).catch(x => alert(x.message));
+
+// ---------- drive pages: make the file rows selectable, like the Files page ----------
+// The drive page's rows carry a Download button with the file's id. That id is copied onto the row so the
+// selection and right-click code in app.js can use it. The highlight style is added through the stylesheet API.
+const selectionSheet = new CSSStyleSheet();
+selectionSheet.insertRule("#view tr.picked td{background:rgba(139,92,246,.16)}", 0);
+selectionSheet.insertRule("#view tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}", 1);
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, selectionSheet];
+
+const view = document.getElementById("view");
+function tagDrivePage() {
+  if (!location.hash.startsWith("#/drive/")) return;
+  const table = view.querySelector("table.tall");
+  if (!table) return;
+  // The bar above the list (filled in by app.js when files are selected)
+  if (!document.getElementById("selbar")) {
+    const bar = document.createElement("div");
+    bar.id = "selbar";
+    bar.className = "selbar-empty";
+    table.parentNode.insertBefore(bar, table);
+  }
+  table.querySelectorAll("tbody tr").forEach(tr => {
+    const b = tr.querySelector("button[data-dl]");
+    if (b && !tr.hasAttribute("data-pick")) {
+      tr.setAttribute("data-pick", "1");
+      tr.setAttribute("data-id", b.dataset.dl);
+    }
+  });
+}
+new MutationObserver(tagDrivePage).observe(view, { childList: true, subtree: true });
+addEventListener("hashchange", () => setTimeout(tagDrivePage, 0));
 
 // ---------- double-click and double-tap: play video and audio ----------
 // Runs first (capture phase). Other files keep their normal double-click (the preview window).
