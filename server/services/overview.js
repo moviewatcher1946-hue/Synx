@@ -1,8 +1,9 @@
 import * as store from "./store.js";import * as G from "./google.js";
 const GB=2**30,MB=2**20;
 export const fmt=b=>b>=GB?`${(b/GB).toFixed(2)} GB`:b>=MB?`${(b/MB).toFixed(1)} MB`:`${Math.max(1,Math.round(b/1024))} KB`;
-const EXT_KIND={mp4:"Video",mov:"Video",mkv:"Video",avi:"Video",webm:"Video",m4v:"Video",wmv:"Video",flv:"Video",mpg:"Video",mpeg:"Video","3gp":"Video",jpg:"Photos",jpeg:"Photos",png:"Photos",gif:"Photos",heic:"Photos",heif:"Photos",webp:"Photos",bmp:"Photos",tif:"Photos",tiff:"Photos",raw:"Photos",arw:"Photos",cr2:"Photos",dng:"Photos",pdf:"Docs",doc:"Docs",docx:"Docs",xls:"Docs",xlsx:"Docs",ppt:"Docs",pptx:"Docs",txt:"Docs",md:"Docs",csv:"Docs",rtf:"Docs",odt:"Docs",ods:"Docs",odp:"Docs"};
-const kind=(m,name)=>{m=m||"";if(m.startsWith("video/"))return "Video";if(m.startsWith("image/"))return "Photos";
+const EXT_KIND={mp4:"Video",mov:"Video",mkv:"Video",avi:"Video",webm:"Video",m4v:"Video",wmv:"Video",flv:"Video",mpg:"Video",mpeg:"Video","3gp":"Video",jpg:"Photos",jpeg:"Photos",png:"Photos",gif:"Photos",heic:"Photos",heif:"Photos",webp:"Photos",bmp:"Photos",tif:"Photos",tiff:"Photos",raw:"Photos",arw:"Photos",cr2:"Photos",dng:"Photos",pdf:"Docs",doc:"Docs",docx:"Docs",xls:"Docs",xlsx:"Docs",ppt:"Docs",pptx:"Docs",txt:"Docs",md:"Docs",csv:"Docs",rtf:"Docs",odt:"Docs",ods:"Docs",odp:"Docs",cbz:"Docs"};
+// CBZ comics are ZIP files, and Drive often reports them as a generic zip type, so the name decides first.
+const kind=(m,name)=>{m=m||"";if(/\.cbz$/i.test(name||""))return "Docs";if(m.startsWith("video/"))return "Video";if(m.startsWith("image/"))return "Photos";
  if(!m||m==="application/octet-stream")return EXT_KIND[(name||"").split(".").pop().toLowerCase()]||"Other";
  return /pdf|document|sheet|text|presentation|word|excel/.test(m)?"Docs":"Other"};
 const COLORS={Photos:"#9B87F5",Video:"#FDBA5C",Docs:"#EF6461",Other:"#2EC4A0"};
