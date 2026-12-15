@@ -1,6 +1,7 @@
 // Synx dashboard laid out like Render's dashboard. Uses the existing Synx backend and Drive helpers.
 import { api } from "../../js/api.js";
 import { download, upload, createFolder } from "../../js/drive.js";
+import { openPreview, initPreview } from "../../js/preview.js";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ic = (d, n = 18) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -24,16 +25,22 @@ const orders = {};
 let dragging = false;
 const HOLD_MS = 500;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Selected files (by id). A left-click picks a file, Ctrl/Cmd-click adds one, Shift-click picks a range.
+const sel = new Set();
+let lastSel = null;
+// Videos and audio play in classic Synx for now; the preview window handles everything else.
+const PLAYABLE = /^(mp4|mov|mkv|avi|webm|m4v|wmv|flv|mpg|mpeg|3gp|mp3|wav|m4a|flac|ogg|aac|wma|opus)$/i;
 
 async function refresh() { try { data = await api.overview(); err = null; } catch (e) { err = e; data = null; } }
 const gb = n => (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + " GB";
 const ago = s => { if (!s) return "—"; const m = Math.max(1, Math.round((Date.now() - new Date(s)) / 6e4)); return m < 60 ? m + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; };
-const find = id => data.files.find(f => f.id === id);
+const find = id => data.files.find(f => String(f.id) === String(id));
 const acct = k => data.accounts.find(a => a.k === k);
 const accName = k => (acct(k) || {}).n || k;
 const pct = a => a.u / (a.limit || 1);
 const full = a => pct(a) >= 0.9;
 const hashParts = () => (location.hash || "#/").slice(2).split("/");
+const folderNow = h => decodeURIComponent((h ?? location.hash ?? "").replace(/^#\/files\/?/, ""));
 
 function sideRoot(h) {
   const on = h.startsWith("#/files") ? "files" : "home";
@@ -82,14 +89,110 @@ function overview() {
   ${drivesTable()}
   ${data.errors?.length ? `<div class="note plain" style="margin-top:20px">${I.warn}<span>${data.errors.length} drive(s) could not be read: ${esc(data.errors.map(e => e.acc).join(", "))}</span></div>` : ""}`;
 }
-// drag = true marks the row as reorderable (the Files page only).
+// drag = true marks the row as reorderable and selectable (the Files page only).
 function fileRow(f, withAcc, drag) {
-  return `<tr${drag ? ` data-id="${esc(f.id)}"` : ""}><td><div class="nm">${I.file}<div><span class="ln"><span class="t">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</span></span><span class="ls">${f.src === "pool" ? "Pooled across " + f.parts.length + " drives" : esc(f.type)} · Updated ${ago(f.modified)}${withAcc ? " · " + esc(accName(f.acc)) : ""}</span></div></div></td>
+  const picked = drag && sel.has(String(f.id));
+  return `<tr class="${picked ? "picked" : ""}"${drag ? ` data-id="${esc(f.id)}"` : ""}><td><div class="nm">${I.file}<div><span class="ln"><span class="t">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</span></span><span class="ls">${f.src === "pool" ? "Pooled across " + f.parts.length + " drives" : esc(f.type)} · Updated ${ago(f.modified)}${withAcc ? " · " + esc(accName(f.acc)) : ""}</span></div></div></td>
   <td class="hide-s">${esc(f.type)}</td><td>${esc(f.size)}</td>
   <td><div class="acts"><button class="btn o sm" data-dl="${esc(f.id)}" type="button">Download</button><button class="btn o sm dng" data-rm="${esc(f.id)}" type="button">Delete</button></div></td></tr>`;
 }
 const filesHead = n => `<thead><tr><th>File<span class="cnt">${n}</span></th><th class="hide-s">Type</th><th>Size</th><th></th></tr></thead>`;
 
+// ---------- selection ----------
+const selFiles = () => [...sel].map(id => find(id)).filter(Boolean);
+function selBarHtml() {
+  const n = sel.size;
+  if (!n) return "";
+  return `<span>${n} selected</span><span class="grow"></span><button class="btn o sm" data-selact="dl" type="button">Download</button><button class="btn o sm dng" data-selact="rm" type="button">Delete</button><button class="btn o sm" data-selact="clear" type="button">Clear</button>`;
+}
+// Updates the selection highlight and the bar without redrawing the list (so double-clicks still land on the same row).
+function paintSel() {
+  document.querySelectorAll("#view tbody[data-drag] tr[data-id]").forEach(r => r.classList.toggle("picked", sel.has(r.dataset.id)));
+  const bar = $("#selbar");
+  if (bar) bar.innerHTML = selBarHtml();
+  const wrap = $("#selbar");
+  if (wrap) wrap.className = sel.size ? "selbar" : "selbar-empty";
+}
+
+// ---------- preview, download, rename, delete, properties ----------
+function previewFile(f) {
+  const ext = String(f.ext || "").toLowerCase();
+  if (PLAYABLE.test(ext)) {
+    $("#pvTitle").textContent = `${f.name}.${f.ext}`;
+    $("#pvBody").innerHTML = `<p class="pvnote">Video and audio play in classic Synx for now. <a href="/classic">Open classic Synx →</a></p>`;
+    $("#pvm").hidden = false;
+    return;
+  }
+  openPreview(f);
+}
+async function downloadMany(list) {
+  for (const f of list) {
+    try { await download(f, () => {}); }
+    catch (x) { if (x.name !== "AbortError") { alert(x.message); return; } }
+  }
+}
+async function removeMany(list) {
+  if (!list.length) return;
+  const label = list.length === 1 ? `${list[0].name}.${list[0].ext}` : `${list.length} files`;
+  if (!confirm(`Delete ${label}? This removes it from Google Drive.`)) return;
+  try {
+    await api.remove(list.flatMap(f => f.parts || [{ acc: f.acc, id: f.id }]));
+    list.forEach(f => sel.delete(String(f.id)));
+    await refresh(); render();
+  } catch (x) { alert(x.message); }
+}
+async function renameFile(f) {
+  if (f.parts) return alert("This file is split across drives, so it can't be renamed here.");
+  const full = `${f.name}.${f.ext}`;
+  const n = prompt("New name", full);
+  if (!n || !n.trim() || n.trim() === full) return;
+  try {
+    const r = await fetch("/api/files/rename", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acc: f.acc, id: f.id, name: n.trim() }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Could not rename. Try again.");
+    await refresh(); render();
+  } catch (x) { alert(x.message); }
+}
+function showProps(f) {
+  const rows = [
+    ["Name", `${f.name}.${f.ext}`],
+    ["Type", `.${f.ext}`],
+    ["Size", f.size],
+    ["Modified", f.modified ? new Date(f.modified).toLocaleString() : "Unknown"],
+    ["Location", `${accName(f.acc)} / ${f.path || "My Drive"}`],
+    ["Storage", f.src === "pool" ? `Pooled across ${f.parts.length} drives` : "In Drive"],
+  ];
+  $("#pvTitle").textContent = "Properties";
+  $("#pvBody").innerHTML = `<table class="props">${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`;
+  $("#pvm").hidden = false;
+}
+
+// ---------- right-click menu ----------
+let ctxEl = null;
+function closeCtx() { ctxEl?.remove(); ctxEl = null; }
+function openCtx(x, y, items) {
+  closeCtx();
+  ctxEl = document.createElement("div");
+  ctxEl.className = "ctx";
+  ctxEl.setAttribute("role", "menu");
+  ctxEl.innerHTML = items.map((it, i) => `<button type="button" role="menuitem" data-ci="${i}" class="${it.danger ? "danger" : ""}">${esc(it.label)}</button>`).join("");
+  document.body.appendChild(ctxEl);
+  const w = ctxEl.offsetWidth, h = ctxEl.offsetHeight;
+  ctxEl.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px";
+  ctxEl.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + "px";
+  ctxEl.addEventListener("click", e => {
+    const b = e.target.closest("button[data-ci]");
+    if (!b) return;
+    const it = items[+b.dataset.ci];
+    closeCtx();
+    it.run();
+  });
+}
+addEventListener("pointerdown", e => { if (ctxEl && !ctxEl.contains(e.target)) closeCtx(); }, true);
+addEventListener("scroll", closeCtx, true);
+addEventListener("resize", closeCtx);
+
+// ---------- files page ----------
 // Puts files in the saved order. Files not in the saved order (new uploads) keep their place at the end.
 function applyOrder(list, folder) {
   const pos = new Map((orders[folder] || []).map((id, i) => [id, i]));
@@ -103,16 +206,18 @@ async function loadOrder(folder) {
     const r = await fetch(`/api/order?folder=${encodeURIComponent(folder)}`, { credentials: "same-origin" });
     if (r.ok) {
       orders[folder] = (await r.json()).ids || [];
-      if (!dragging && decodeURIComponent((location.hash || "").replace(/^#\/files\/?/, "")) === folder) render();
+      if (!dragging && folderNow() === folder) render();
     }
   } catch {}
 }
 
 function files(h) {
-  const cur = decodeURIComponent(h.replace(/^#\/files\/?/, ""));
+  const cur = folderNow(h);
   const subs = [...new Set(data.folders.filter(f => (f.parent || "") === cur).map(f => f.path))];
   const all = applyOrder(data.files.filter(f => (f.path || "") === cur), cur);
   const list = all.filter(f => (type === "All" || f.type === type) && (`${f.name}.${f.ext}`).toLowerCase().includes(term));
+  // Forget selected files that no longer exist
+  for (const id of [...sel]) if (!find(id)) sel.delete(id);
   loadOrder(cur);
   const crumbs = ['<a href="#/files">All files</a>'];
   cur.split("/").filter(Boolean).forEach((p, i, a) => crumbs.push(`<a href="#/files/${encodeURIComponent(a.slice(0, i + 1).join("/"))}">${esc(p)}</a>`));
@@ -121,7 +226,8 @@ function files(h) {
   <div class="drop">Drag and drop files anywhere on this page to upload${cur ? " into " + esc(cur) : ""}.</div>
   <h2>${cur ? esc(cur.split("/").pop()) : "All Files"}</h2><div class="seg">${seg}</div>
   <label class="find">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 16)}<input id="fq" placeholder="Search files" value="${esc(term)}"></label>
-  ${list.length > 1 ? '<p class="sub2" style="margin:-4px 0 10px;font-size:12px">Hold a file for half a second, then drag it to reorder. The order is saved.</p>' : ""}
+  <div id="selbar" class="${sel.size ? "selbar" : "selbar-empty"}">${selBarHtml()}</div>
+  ${list.length > 1 ? '<p class="sub2" style="margin:-4px 0 10px;font-size:12px">Click to select, double-click to preview, right-click for more. Hold a file for half a second to drag it to reorder.</p>' : ""}
   <table class="tall">${filesHead(list.length + subs.length)}<tbody data-drag="1">
   ${subs.map(p => `<tr class="go" data-go="#/files/${encodeURIComponent(p)}"><td><div class="nm">${I.folder}<span class="t">${esc(p.split("/").pop())}</span></div></td><td colspan="3" class="sub2">${data.files.filter(f => (f.path || "") === p).length} files</td></tr>`).join("")}
   ${list.map(f => fileRow(f, true, true)).join("") || (subs.length ? "" : '<tr><td colspan="4" class="empty">Nothing here yet.</td></tr>')}</tbody></table>`;
@@ -162,7 +268,84 @@ async function render() {
   const f = $("#fq") || $("#dq") || $("#dq2"); if (f && term) { f.focus(); f.setSelectionRange(term.length, term.length); }
 }
 
-// ---------- reorder: press and hold a file for half a second, then drag it ----------
+// ---------- selecting, opening and right-clicking files ----------
+const rowFile = e => {
+  const tr = e.target.closest("tbody[data-drag] tr[data-id]");
+  if (!tr || e.target.closest("button,a,input,label")) return null;
+  return find(tr.dataset.id);
+};
+const visibleIds = () => [...document.querySelectorAll("#view tbody[data-drag] tr[data-id]")].map(r => r.dataset.id);
+
+$("#view").addEventListener("click", e => {
+  // The bar above the list: Download, Delete and Clear act on every selected file.
+  const act = e.target.closest("[data-selact]");
+  if (act) {
+    const k = act.dataset.selact;
+    if (k === "clear") { sel.clear(); lastSel = null; paintSel(); }
+    if (k === "dl") downloadMany(selFiles());
+    if (k === "rm") removeMany(selFiles());
+    return;
+  }
+  if (e.target.closest("button,a,input,label")) return;
+  const tr = e.target.closest("tbody[data-drag] tr[data-id]");
+  if (!tr) return;
+  const id = tr.dataset.id;
+  if (e.ctrlKey || e.metaKey) { sel.has(id) ? sel.delete(id) : sel.add(id); }
+  else if (e.shiftKey && lastSel) {
+    const ids = visibleIds(), a = ids.indexOf(lastSel), b = ids.indexOf(id);
+    if (a >= 0 && b >= 0) { sel.clear(); ids.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => sel.add(x)); }
+    else { sel.clear(); sel.add(id); }
+  }
+  else { sel.clear(); sel.add(id); }
+  lastSel = id;
+  paintSel();
+});
+// Double-click a file to preview it (desktop)
+$("#view").addEventListener("dblclick", e => {
+  const f = rowFile(e);
+  if (f) previewFile(f);
+});
+// Double-tap a file to preview it (phones). Two taps on the same file, close together, within a third of a second.
+{
+  let last = null;
+  $("#view").addEventListener("pointerup", e => {
+    if (e.pointerType !== "touch") return;
+    if (e.target.closest("button,a,input,label")) return;
+    const tr = e.target.closest("tbody[data-drag] tr[data-id]");
+    if (!tr) return;
+    const id = tr.dataset.id, now = performance.now(), x = e.clientX, y = e.clientY;
+    if (last && last.id === id && now - last.t < 350 && Math.hypot(x - last.x, y - last.y) < 40) {
+      last = null;
+      const f = find(id);
+      if (f) previewFile(f);
+    } else last = { id, t: now, x, y };
+  });
+}
+// Right-click a file for its menu. Right-clicking an unselected file selects it first.
+$("#view").addEventListener("contextmenu", e => {
+  const tr = e.target.closest("tbody[data-drag] tr[data-id]");
+  if (!tr) return;
+  e.preventDefault();
+  const f = find(tr.dataset.id);
+  if (!f) return;
+  if (!sel.has(String(f.id))) { sel.clear(); sel.add(String(f.id)); lastSel = String(f.id); paintSel(); }
+  if (sel.size > 1) {
+    openCtx(e.clientX, e.clientY, [
+      { label: `Download ${sel.size} files`, run: () => downloadMany(selFiles()) },
+      { label: `Delete ${sel.size} files`, danger: true, run: () => removeMany(selFiles()) },
+    ]);
+  } else {
+    openCtx(e.clientX, e.clientY, [
+      { label: "Preview", run: () => previewFile(f) },
+      { label: "Download", run: () => downloadMany([f]) },
+      { label: "Rename", run: () => renameFile(f) },
+      { label: "Properties", run: () => showProps(f) },
+      { label: "Delete", danger: true, run: () => removeMany([f]) },
+    ]);
+  }
+});
+
+// ---------- drag to reorder: press and hold a file for half a second, then drag it ----------
 // After the hold, the row becomes a floating copy under the pointer. Its empty slot moves to where it would
 // land, and the other rows slide out of the way. Moving more than a few pixels before the hold finishes
 // cancels it, so scrolling and clicks still work.
@@ -216,6 +399,7 @@ function startDrag(tr, pid, sx, sy) {
   ghost.style.top = rect.top + "px";
   const copy = tr.cloneNode(true);
   copy.removeAttribute("data-id");
+  copy.classList.remove("picked");
   [...copy.children].forEach((td, i) => { td.style.width = widths[i] + "px"; });
   const tb = document.createElement("tbody");
   tb.appendChild(copy);
@@ -284,14 +468,14 @@ function startDrag(tr, pid, sx, sy) {
 
 // Saves the order the user dropped the file into. Files that are filtered out keep their slots.
 async function saveDrop() {
-  const cur = decodeURIComponent((location.hash || "").replace(/^#\/files\/?/, ""));
-  const visible = [...document.querySelectorAll("#view tbody[data-drag] tr[data-id]")].map(r => r.dataset.id);
+  const cur = folderNow();
+  const visible = visibleIds();
   const shown = new Set(visible);
   const all = applyOrder(data.files.filter(f => (f.path || "") === cur), cur).map(f => f.id);
   let k = 0;
-  const full2 = all.map(id => (shown.has(id) ? visible[k++] : id));
+  const merged = all.map(id => (shown.has(id) ? visible[k++] : id));
   const prev = orders[cur];
-  orders[cur] = full2.slice(0, 400);
+  orders[cur] = merged.slice(0, 400);
   render();
   try {
     const r = await fetch("/api/order", {
@@ -367,7 +551,7 @@ document.addEventListener("click", async e => {
   }
   if (t.dataset.rm) {
     const f = find(t.dataset.rm); if (!confirm(`Delete ${f.name}.${f.ext}? This removes it from Google Drive.`)) return;
-    try { await api.remove(f.parts || [{ acc: f.acc, id: f.id }]); await refresh(); render(); } catch (x) { alert(x.message); }
+    try { await api.remove(f.parts || [{ acc: f.acc, id: f.id }]); sel.delete(String(f.id)); await refresh(); render(); } catch (x) { alert(x.message); }
   }
   if (t.dataset.ren) {
     closeMenus(); const a = acct(t.dataset.ren), n = prompt("New name", a.n);
@@ -381,7 +565,16 @@ document.addEventListener("input", e => {
 });
 addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPal(!pal); }
-  else if (e.key === "Escape") { if (pal) setPal(false); closeMenus(); }
+  else if (e.key === "Escape") {
+    if (ctxEl) { closeCtx(); return; }
+    if (!$("#pvm").hidden) { $("#pvClose").click(); return; }
+    if (pal) setPal(false);
+    closeMenus();
+    if (sel.size) { sel.clear(); lastSel = null; paintSel(); }
+  }
 });
 addEventListener("hashchange", () => { term = ""; render(); });
+
+// The preview window (images, PDFs, text, comics) is set up once the page loads.
+initPreview();
 render();
