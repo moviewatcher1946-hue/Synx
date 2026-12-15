@@ -1,7 +1,8 @@
 // Extra behaviour for the dashboard that lives outside app.js:
 //  - The file rows have no Download or Trash buttons. Their actions are in the right-click menu.
 //  - The file right-click menu is the classic one: Download, Rename, Share, Properties, Delete.
-//  - On a drive's page: List / Grid toggle, selection, right-click menus, and thumbnails (images and comic covers).
+//  - On the Files page and on a drive's page: thumbnails (images and comic covers), and selection.
+//  - On a drive's page: List / Grid toggle.
 //  - Right-click on a drive card (Download entire drive, Properties).
 //  - Video and audio play in the built-in player: double-click, double-tap, or Play in the file's right-click menu.
 import { api } from "../../js/api.js";
@@ -127,12 +128,38 @@ function watchThumbs(root) {
   });
 }
 
-// ---------- drive pages: List / Grid, selection, thumbnails ----------
 const view = document.getElementById("view");
+const icon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>`;
+
+// Files page and Trash page: add thumbnail slots to the rows and cards that have a file the app knows about.
+// Rows and cards are only marked here; nothing is downloaded until a thumbnail scrolls into view.
+function tagFilesPage() {
+  const h = location.hash;
+  if (!(h.startsWith("#/files") || h.startsWith("#/trash"))) return;
+  view.querySelectorAll("[data-pick][data-id]").forEach(el => {
+    const f = snapById.get(String(el.dataset.id));
+    if (!f || !isThumb(f)) return;
+    if (el.classList.contains("gcard")) {
+      const t = el.querySelector(".gthumb");
+      if (t && !t.dataset.thumb) t.dataset.thumb = String(f.id);
+    } else {
+      const nm = el.querySelector(".nm");
+      if (nm && !nm.querySelector("[data-thumb]")) {
+        const s = document.createElement("span");
+        s.className = "lthumb";
+        s.dataset.thumb = String(f.id);
+        s.innerHTML = icon;
+        nm.insertBefore(s, nm.firstChild);
+      }
+    }
+  });
+  watchThumbs(view);
+}
+
+// ---------- drive pages: List / Grid, selection, thumbnails ----------
 const KEY = "synx.mode";
 let driveMode = localStorage.getItem(KEY) === "grid" ? "grid" : "list";
 const driveKey = () => { const m = /^#\/drive\/(.+)$/.exec(location.hash); return m ? decodeURIComponent(m[1]) : null; };
-const icon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>`;
 
 async function tagDrivePage() {
   const k = driveKey();
@@ -172,16 +199,8 @@ async function tagDrivePage() {
     const b = tr.querySelector("button[data-dl]");
     if (!b) return;
     if (!tr.hasAttribute("data-pick")) { tr.setAttribute("data-pick", "1"); tr.setAttribute("data-id", b.dataset.dl); }
-    const nm = tr.querySelector(".nm");
-    const f = snapById.get(String(b.dataset.dl));
-    if (nm && f && isThumb(f) && !nm.querySelector("[data-thumb]")) {
-      const t = document.createElement("span");
-      t.className = "lthumb";
-      t.dataset.thumb = String(f.id);
-      t.innerHTML = icon;
-      nm.insertBefore(t, nm.firstChild);
-    }
   });
+  tagFilesPage();
 
   // Grid: the same files as cards. The table is hidden while the grid shows.
   let gw = document.getElementById("gridwrap");
@@ -205,10 +224,11 @@ async function tagDrivePage() {
   }
   watchThumbs(table);
 }
+
 // Runs after every change app.js makes to the page, and after its own changes. Each step checks what is
 // already there first, so it settles without looping.
-new MutationObserver(() => { tagDrivePage(); }).observe(view, { childList: true, subtree: true });
-addEventListener("hashchange", () => setTimeout(tagDrivePage, 0));
+new MutationObserver(() => { tagDrivePage(); tagFilesPage(); }).observe(view, { childList: true, subtree: true });
+addEventListener("hashchange", () => setTimeout(() => { tagDrivePage(); tagFilesPage(); }, 0));
 
 // ---------- double-click and double-tap: play video and audio ----------
 // Runs first (capture phase). Other files keep their normal double-click (the preview window).
