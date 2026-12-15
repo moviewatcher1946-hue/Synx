@@ -1,4 +1,6 @@
 // Extra behaviour for the dashboard that lives outside app.js:
+//  - The file rows have no Download or Trash buttons. Their actions are in the right-click menu.
+//  - The file right-click menu is the classic one: Download, Rename, Share, Properties, Delete.
 //  - Left-click selection and right-click menus on a drive's own page (the drive's file list).
 //  - Right-click on a drive card (Download entire drive, Properties).
 //  - Video and audio play in the built-in player: double-click, double-tap, or Play in the file's right-click menu.
@@ -27,14 +29,18 @@ overviewData().catch(() => {});
 const PICKS = "#view [data-pick][data-id]";
 const playFile = f => openPlayer(f).catch(x => alert(x.message));
 
+// ---------- styles added through the stylesheet API (the page's security policy blocks <style> tags) ----------
+// Row buttons are hidden: their actions are in the right-click menu.
+// The drive page's selected rows get the same highlight as the Files page.
+const dashSheet = new CSSStyleSheet();
+dashSheet.insertRule("#view .acts{display:none!important}", 0);
+dashSheet.insertRule("#view tr.picked td{background:rgba(139,92,246,.16)}", 1);
+dashSheet.insertRule("#view tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}", 2);
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, dashSheet];
+
 // ---------- drive pages: make the file rows selectable, like the Files page ----------
 // The drive page's rows carry a Download button with the file's id. That id is copied onto the row so the
-// selection and right-click code in app.js can use it. The highlight style is added through the stylesheet API.
-const selectionSheet = new CSSStyleSheet();
-selectionSheet.insertRule("#view tr.picked td{background:rgba(139,92,246,.16)}", 0);
-selectionSheet.insertRule("#view tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}", 1);
-document.adoptedStyleSheets = [...document.adoptedStyleSheets, selectionSheet];
-
+// selection and right-click code in app.js can use it.
 const view = document.getElementById("view");
 function tagDrivePage() {
   if (!location.hash.startsWith("#/drive/")) return;
@@ -85,8 +91,9 @@ document.addEventListener("pointerup", e => {
   } else lastTap = { id: row.dataset.id, t: now, x: e.clientX, y: e.clientY };
 }, true);
 
-// ---------- right-click: add Play to the file menu for video and audio ----------
-// app.js builds the file menu. This adds a Play item at the top when the file can play. Nothing else changes.
+// ---------- the file right-click menu ----------
+// app.js builds the menu. Here it is adjusted as it opens: Preview is removed, "Move to Trash" is shown as
+// "Delete" (the same action as the classic page's Delete), and Play is added for video and audio.
 let ctxId = null;
 document.addEventListener("contextmenu", e => {
   const row = e.target.closest(PICKS);
@@ -95,6 +102,14 @@ document.addEventListener("contextmenu", e => {
 new MutationObserver(muts => {
   for (const m of muts) for (const n of m.addedNodes) {
     if (!(n instanceof HTMLElement) || !n.classList.contains("ctx")) continue;
+    const labels = [...n.querySelectorAll("button")].map(b => b.textContent.trim());
+    if (labels.includes("Move to Trash")) {
+      for (const b of n.querySelectorAll("button[data-ci]")) {
+        const t = b.textContent.trim();
+        if (t === "Preview") b.remove();
+        else if (t === "Move to Trash") b.textContent = "Delete";
+      }
+    }
     const f = ctxId && snapById.get(ctxId);
     if (!f || !playable(String(f.ext || "").toLowerCase())) continue;
     const b = document.createElement("button");
