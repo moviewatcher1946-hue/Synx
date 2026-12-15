@@ -18,6 +18,7 @@ const I = {
   copy: ic('<rect x="9" y="9" width="11" height="11"/><path d="M5 15V4h11"/>', 16), plus: ic('<path d="M12 5v14M5 12h14"/>', 16),
   collapse: ic('<rect x="4" y="4" width="16" height="16"/><path d="M9 4v16"/>', 16), out: ic('<path d="M10 4H4v16h6M16 8l4 4-4 4M20 12H9"/>', 16),
   search: ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 38),
+  trash: ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', 16),
 };
 let data = null, err = null, type = "All", term = "", dtab = "all", pal = false, collapsed = false, promoOff = false;
 // Saved file order per folder: folder path -> [file ids]. Loaded from the server once per folder.
@@ -28,6 +29,12 @@ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Selected files (by id). A left-click picks a file, Ctrl/Cmd-click adds one, Shift-click picks a range.
 const sel = new Set();
 let lastSel = null;
+// Files are shown as a list (default) or as a grid of cards. The choice is remembered on this device.
+let mode = localStorage.getItem("synx.mode") === "grid" ? "grid" : "list";
+// Trash: loaded when the Trash page is opened, and when a file is moved there or restored.
+let trashFiles = null, trashErr = null, trashBusy = false;
+// Every selectable row or card carries these attributes.
+const PICK = "[data-pick][data-id]";
 // Videos and audio play in classic Synx for now; the preview window handles everything else.
 const PLAYABLE = /^(mp4|mov|mkv|avi|webm|m4v|wmv|flv|mpg|mpeg|3gp|mp3|wav|m4a|flac|ogg|aac|wma|opus)$/i;
 
@@ -35,16 +42,24 @@ async function refresh() { try { data = await api.overview(); err = null; } catc
 const gb = n => (n >= 100 ? n.toFixed(0) : n.toFixed(1)) + " GB";
 const ago = s => { if (!s) return "—"; const m = Math.max(1, Math.round((Date.now() - new Date(s)) / 6e4)); return m < 60 ? m + "m ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago"; };
 const find = id => data.files.find(f => String(f.id) === String(id));
+// Finds a file in the drives or in Trash.
+const findAny = id => find(id) || (trashFiles || []).find(f => String(f.id) === String(id));
 const acct = k => data.accounts.find(a => a.k === k);
 const accName = k => (acct(k) || {}).n || k;
 const pct = a => a.u / (a.limit || 1);
 const full = a => pct(a) >= 0.9;
 const hashParts = () => (location.hash || "#/").slice(2).split("/");
 const folderNow = h => decodeURIComponent((h ?? location.hash ?? "").replace(/^#\/files\/?/, ""));
+const j = async (path, opts = {}) => {
+  const r = await fetch(path, { credentials: "same-origin", cache: "no-store", ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
+  const b = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(b.error || "Something went wrong. Try again.");
+  return b;
+};
 
 function sideRoot(h) {
-  const on = h.startsWith("#/files") ? "files" : "home";
-  return `<a class="nav ${on === "home" ? "on" : ""}" href="#/">${I.grid}<span>Overview</span></a><a class="nav ${on === "files" ? "on" : ""}" href="#/files">${I.file}<span>Files</span></a>
+  const on = h.startsWith("#/files") ? "files" : h.startsWith("#/trash") ? "trash" : "home";
+  return `<a class="nav ${on === "home" ? "on" : ""}" href="#/">${I.grid}<span>Overview</span></a><a class="nav ${on === "files" ? "on" : ""}" href="#/files">${I.file}<span>Files</span></a><a class="nav ${on === "trash" ? "on" : ""}" href="#/trash">${I.trash}<span>Trash</span></a>
   <h6>Manage</h6><button class="nav" id="s-up" type="button">${I.up}<span>Upload files</span></button><button class="nav" id="s-fold" type="button">${I.folder}<span>New folder</span></button>
   <h6>Links</h6><a class="nav" href="/classic">${I.ext}<span>Classic Synx</span></a>`;
 }
@@ -57,11 +72,11 @@ function side(h) {
   const p = hashParts();
   const a = p[0] === "drive" && data ? acct(decodeURIComponent(p[1] || "")) : null;
   $("#side").innerHTML = (a ? sideDrive(a) : sideRoot(h)) + '<div class="sp"></div>' +
-    (promoOff ? "" : `<div class="promo"><div class="pt"><span>1 / 1</span><button id="promo-x" type="button" aria-label="Dismiss">×</button></div><b>Video and previews</b><p>Playing video, file previews and the assistant live in classic Synx for now.</p><a href="/classic">Open classic Synx →</a></div>`) +
+    (promoOff ? "" : `<div class="promo"><div class="pt"><span>1 / 1</span><button id="promo-x" type="button" aria-label="Dismiss">×</button></div><b>Video and previews</b><p>Playing video and the assistant live in classic Synx for now.</p><a href="/classic">Open classic Synx →</a></div>`) +
     `<div class="foot"><a class="nav" href="/classic">${I.ext}<span>Classic Synx</span></a><button class="nav" id="s-out" type="button">${I.out}<span>Sign out</span></button><button class="nav" id="s-col" type="button">${I.collapse}<span>Collapse</span></button></div>`;
   const cr = $("#crumb");
   cr.innerHTML = a ? `${I.drive}<span class="sep">›</span><a href="#/drive/${encodeURIComponent(a.k)}">${esc(a.n)}</a><span class="sep">›</span><span>Files</span>` :
-    p[0] === "files" ? `${I.file}<span>Files</span>` : `${I.drive}<span>Drives</span>`;
+    p[0] === "files" ? `${I.file}<span>Files</span>` : p[0] === "trash" ? `${I.trash}<span>Trash</span>` : `${I.drive}<span>Drives</span>`;
   $("#side").classList.remove("open");
 }
 const gate = () => err ? `<div class="note plain">${I.info}<span>${esc(err.message)}</span>${err.status === 401 ? '<a href="/login.html">Sign in</a>' : ""}</div>` : "";
@@ -89,32 +104,41 @@ function overview() {
   ${drivesTable()}
   ${data.errors?.length ? `<div class="note plain" style="margin-top:20px">${I.warn}<span>${data.errors.length} drive(s) could not be read: ${esc(data.errors.map(e => e.acc).join(", "))}</span></div>` : ""}`;
 }
-// drag = true marks the row as reorderable and selectable (the Files page only).
+// drag = true marks the row as reorderable and selectable (the Files page list only).
 function fileRow(f, withAcc, drag) {
-  const picked = drag && sel.has(String(f.id));
-  return `<tr class="${picked ? "picked" : ""}"${drag ? ` data-id="${esc(f.id)}"` : ""}><td><div class="nm">${I.file}<div><span class="ln"><span class="t">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</span></span><span class="ls">${f.src === "pool" ? "Pooled across " + f.parts.length + " drives" : esc(f.type)} · Updated ${ago(f.modified)}${withAcc ? " · " + esc(accName(f.acc)) : ""}</span></div></div></td>
+  const picked = sel.has(String(f.id));
+  return `<tr class="${picked ? "picked" : ""}" ${drag ? `data-pick="1" data-id="${esc(f.id)}"` : ""}><td><div class="nm">${I.file}<div><span class="ln"><span class="t">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</span></span><span class="ls">${f.src === "pool" ? "Pooled across " + f.parts.length + " drives" : esc(f.type)} · Updated ${ago(f.modified)}${withAcc ? " · " + esc(accName(f.acc)) : ""}</span></div></div></td>
   <td class="hide-s">${esc(f.type)}</td><td>${esc(f.size)}</td>
-  <td><div class="acts"><button class="btn o sm" data-dl="${esc(f.id)}" type="button">Download</button><button class="btn o sm dng" data-rm="${esc(f.id)}" type="button">Delete</button></div></td></tr>`;
+  <td><div class="acts"><button class="btn o sm" data-dl="${esc(f.id)}" type="button">Download</button><button class="btn o sm dng" data-rm="${esc(f.id)}" type="button">${drive_trash_label()}</button></div></td></tr>`;
+}
+const drive_trash_label = () => "Trash";
+// Grid card for one file (grid mode).
+function gcard(f) {
+  const picked = sel.has(String(f.id));
+  return `<div class="gcard${picked ? " picked" : ""}" data-pick="1" data-id="${esc(f.id)}"><div class="gthumb">${I.file}</div><div class="gname">${esc(f.name)}${f.ext ? "." + esc(f.ext) : ""}</div><div class="gmeta">${esc(f.size)} · ${ago(f.modified)}</div></div>`;
 }
 const filesHead = n => `<thead><tr><th>File<span class="cnt">${n}</span></th><th class="hide-s">Type</th><th>Size</th><th></th></tr></thead>`;
 
 // ---------- selection ----------
-const selFiles = () => [...sel].map(id => find(id)).filter(Boolean);
+const selFiles = () => [...sel].map(id => findAny(id)).filter(Boolean);
+const inTrash = () => hashParts()[0] === "trash";
 function selBarHtml() {
   const n = sel.size;
   if (!n) return "";
-  return `<span>${n} selected</span><span class="grow"></span><button class="btn o sm" data-selact="dl" type="button">Download</button><button class="btn o sm dng" data-selact="rm" type="button">Delete</button><button class="btn o sm" data-selact="clear" type="button">Clear</button>`;
+  const trashBtn = inTrash()
+    ? `<button class="btn o sm" data-selact="restore" type="button">Restore</button><button class="btn o sm dng" data-selact="forever" type="button">Delete forever</button>`
+    : `<button class="btn o sm" data-selact="trash" type="button">Move to Trash</button>`;
+  return `<span>${n} selected</span><span class="grow"></span><button class="btn o sm" data-selact="dl" type="button">Download</button>${trashBtn}<button class="btn o sm" data-selact="clear" type="button">Clear</button>`;
 }
 // Updates the selection highlight and the bar without redrawing the list (so double-clicks still land on the same row).
 function paintSel() {
-  document.querySelectorAll("#view tbody[data-drag] tr[data-id]").forEach(r => r.classList.toggle("picked", sel.has(r.dataset.id)));
+  document.querySelectorAll("#view " + PICK).forEach(r => r.classList.toggle("picked", sel.has(r.dataset.id)));
   const bar = $("#selbar");
   if (bar) bar.innerHTML = selBarHtml();
-  const wrap = $("#selbar");
-  if (wrap) wrap.className = sel.size ? "selbar" : "selbar-empty";
+  if (bar) bar.className = sel.size ? "selbar" : "selbar-empty";
 }
 
-// ---------- preview, download, rename, delete, properties ----------
+// ---------- preview, download, rename, trash, delete, share, properties ----------
 function previewFile(f) {
   const ext = String(f.ext || "").toLowerCase();
   if (PLAYABLE.test(ext)) {
@@ -131,14 +155,27 @@ async function downloadMany(list) {
     catch (x) { if (x.name !== "AbortError") { alert(x.message); return; } }
   }
 }
-async function removeMany(list) {
-  if (!list.length) return;
-  const label = list.length === 1 ? `${list[0].name}.${list[0].ext}` : `${list.length} files`;
-  if (!confirm(`Delete ${label}? This removes it from Google Drive.`)) return;
+// Moves files to Trash (or restores them from Trash). Works in batches of 50, the server's limit.
+async function setTrashed(list, trashed) {
+  const parts = list.flatMap(f => f.parts || [{ acc: f.acc, id: f.id }]).map(p => ({ acc: p.acc, id: p.id }));
   try {
-    await api.remove(list.flatMap(f => f.parts || [{ acc: f.acc, id: f.id }]));
+    for (let i = 0; i < parts.length; i += 50) await api.setTrashed(parts.slice(i, i + 50), trashed);
     list.forEach(f => sel.delete(String(f.id)));
-    await refresh(); render();
+    await refresh();
+    if (inTrash() || trashFiles) await loadTrash();
+    render();
+  } catch (x) { alert(x.message); }
+}
+// Deletes forever. Used for files in Trash and for folders. Folder deletion removes everything inside the folder.
+async function deleteForever(parts, label) {
+  if (!parts.length) return;
+  if (!confirm(`Delete ${label} forever? This cannot be undone.`)) return;
+  try {
+    for (let i = 0; i < parts.length; i += 50) await api.remove(parts.slice(i, i + 50));
+    sel.clear();
+    await refresh();
+    if (trashFiles) await loadTrash();
+    render();
   } catch (x) { alert(x.message); }
 }
 async function renameFile(f) {
@@ -147,14 +184,100 @@ async function renameFile(f) {
   const n = prompt("New name", full);
   if (!n || !n.trim() || n.trim() === full) return;
   try {
-    const r = await fetch("/api/files/rename", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ acc: f.acc, id: f.id, name: n.trim() }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || "Could not rename. Try again.");
+    await j("/api/files/rename", { method: "POST", body: JSON.stringify({ acc: f.acc, id: f.id, name: n.trim() }) });
     await refresh(); render();
   } catch (x) { alert(x.message); }
 }
-function showProps(f) {
-  const rows = [
+// Trash page data. Loaded from the server; it is not part of the overview, so trashed files never show in the lists.
+async function loadTrash() {
+  if (trashBusy) return;
+  trashBusy = true;
+  try {
+    const r = await fetch("/api/view/trash", { credentials: "same-origin", cache: "no-store" });
+    const b = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(b.error || "Could not load Trash.");
+    trashFiles = b.files || [];
+    trashErr = null;
+  } catch (e) { trashFiles = trashFiles || []; trashErr = e.message; }
+  finally { trashBusy = false; }
+}
+
+// Share: who has access, link access on or off, add people by email, remove access.
+// Only works for files on your own drives. Uses the same server routes as the classic page.
+function showDialog(title, html, onReady) {
+  document.querySelector(".dlg")?.remove();
+  const d = document.createElement("div");
+  d.className = "dlg";
+  d.setAttribute("role", "dialog");
+  d.innerHTML = `<div class="dlgbox"><div class="dlghead"><b>${esc(title)}</b><button class="btn o sm" data-close type="button">Close</button></div><div data-body>${html}</div></div>`;
+  const close = () => { d.remove(); document.removeEventListener("keydown", onKey); };
+  const onKey = e => { if (e.key === "Escape") close(); };
+  d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-close]")) close(); });
+  document.addEventListener("keydown", onKey);
+  document.body.appendChild(d);
+  onReady?.(d.querySelector("[data-body]"), close);
+}
+function openShare(f) {
+  if (f.parts) return alert("This file is split across drives, so it has no single Drive file to share.");
+  const acc = f.acc, id = f.id;
+  showDialog(`Share ${f.name}.${f.ext}`, `<div class="st" data-st></div>
+    <div class="lbl">General access</div><div data-link></div>
+    <div class="lbl">Add people</div>
+    <div class="row"><input type="email" data-email placeholder="name@example.com" aria-label="Email address"><select data-role aria-label="Access"><option value="reader">Viewer</option><option value="writer">Editor</option></select><button class="btn" type="button" data-add>Share</button></div>
+    <div class="lbl">Who has access</div><div data-list></div>`, (root) => {
+    const st = (msg, bad) => { const s = root.querySelector("[data-st]"); s.textContent = msg; s.classList.toggle("bad", !!bad); };
+    const paint = async () => {
+      try {
+        const { permissions } = await j(`/api/files/sharing?acc=${encodeURIComponent(acc)}&id=${encodeURIComponent(id)}`);
+        const anyone = permissions.find(p => p.type === "anyone");
+        root.querySelector("[data-link]").innerHTML = anyone
+          ? `<div class="row" style="justify-content:space-between"><span>Anyone with the link can ${anyone.role === "writer" ? "edit" : "view"}</span><button class="btn o sm" type="button" data-link-off>Turn off</button></div>`
+          : `<div class="row" style="justify-content:space-between"><span class="sub2">Restricted: only people you add</span><button class="btn o sm" type="button" data-link-on>Anyone with link can view</button></div>`;
+        const people = permissions.filter(p => p.type !== "anyone");
+        root.querySelector("[data-list]").innerHTML = people.length
+          ? people.map(p => `<div class="row" style="justify-content:space-between;padding:8px 0;border-bottom:var(--b)"><span>${esc(p.emailAddress || p.domain || "Someone")}</span><span class="row"><span class="sub2">${p.role === "writer" ? "Editor" : "Viewer"}</span><button class="btn o sm" type="button" data-remove="${esc(p.id)}">Remove</button></span></div>`).join("")
+          : `<div class="sub2">Only you have access.</div>`;
+      } catch (e) { st(e.message, true); }
+    };
+    root.addEventListener("click", async e => {
+      const b = e.target.closest("button"); if (!b) return;
+      try {
+        if (b.hasAttribute("data-link-on")) { st("Turning on link access…"); await j("/api/files/share", { method: "POST", body: JSON.stringify({ acc, id, mode: "anyone", role: "reader" }) }); st("Anyone with the link can view."); }
+        else if (b.hasAttribute("data-link-off")) {
+          const { permissions } = await j(`/api/files/sharing?acc=${encodeURIComponent(acc)}&id=${encodeURIComponent(id)}`);
+          const a = permissions.find(p => p.type === "anyone");
+          if (a) await j("/api/files/unshare", { method: "POST", body: JSON.stringify({ acc, id, permissionId: a.id }) });
+          st("Link access is off.");
+        }
+        else if (b.hasAttribute("data-add")) {
+          const email = root.querySelector("[data-email]").value.trim();
+          const role = root.querySelector("[data-role]").value;
+          if (!email) return st("Enter an email address.", true);
+          st("Sharing…");
+          await j("/api/files/share", { method: "POST", body: JSON.stringify({ acc, id, mode: "user", email, role }) });
+          root.querySelector("[data-email]").value = "";
+          st(`Shared with ${email}. They have been emailed.`);
+        }
+        else if (b.hasAttribute("data-remove")) {
+          st("Removing access…");
+          await j("/api/files/unshare", { method: "POST", body: JSON.stringify({ acc, id, permissionId: b.dataset.remove }) });
+          st("Access removed.");
+        }
+        else return;
+        await paint();
+      } catch (x) { st(x.message, true); }
+    });
+    paint();
+  });
+}
+
+function showProps(title, rows) {
+  $("#pvTitle").textContent = title;
+  $("#pvBody").innerHTML = `<table class="props">${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`;
+  $("#pvm").hidden = false;
+}
+function fileProps(f) {
+  return [
     ["Name", `${f.name}.${f.ext}`],
     ["Type", `.${f.ext}`],
     ["Size", f.size],
@@ -162,9 +285,6 @@ function showProps(f) {
     ["Location", `${accName(f.acc)} / ${f.path || "My Drive"}`],
     ["Storage", f.src === "pool" ? `Pooled across ${f.parts.length} drives` : "In Drive"],
   ];
-  $("#pvTitle").textContent = "Properties";
-  $("#pvBody").innerHTML = `<table class="props">${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</table>`;
-  $("#pvm").hidden = false;
 }
 
 // ---------- right-click menu ----------
@@ -210,6 +330,7 @@ async function loadOrder(folder) {
     }
   } catch {}
 }
+const modeSwitch = () => `<div class="seg modes"><button class="${mode === "list" ? "on" : ""}" data-mode="list" type="button">List</button><button class="${mode === "grid" ? "on" : ""}" data-mode="grid" type="button">Grid</button></div>`;
 
 function files(h) {
   const cur = folderNow(h);
@@ -222,15 +343,30 @@ function files(h) {
   const crumbs = ['<a href="#/files">All files</a>'];
   cur.split("/").filter(Boolean).forEach((p, i, a) => crumbs.push(`<a href="#/files/${encodeURIComponent(a.slice(0, i + 1).join("/"))}">${esc(p)}</a>`));
   const seg = ["All", "Photos", "Video", "Docs", "Other"].map(t => `<button class="${type === t ? "on" : ""}" data-t="${t}" type="button">${t}${t === "All" ? " (" + data.files.length + ")" : ""}</button>`).join("");
+  const subRows = subs.map(p => `<tr class="go" data-folder="${esc(p)}" data-go="#/files/${encodeURIComponent(p)}"><td><div class="nm">${I.folder}<span class="t">${esc(p.split("/").pop())}</span></div></td><td colspan="3" class="sub2">${data.files.filter(f => (f.path || "") === p).length} files</td></tr>`).join("");
+  const body = mode === "grid"
+    ? `<div class="gridfiles">${subs.map(p => `<div class="gcard gfolder" data-folder="${esc(p)}" data-go="#/files/${encodeURIComponent(p)}"><div class="gthumb">${I.folder}</div><div class="gname">${esc(p.split("/").pop())}</div><div class="gmeta">${data.files.filter(f => (f.path || "") === p).length} files</div></div>`).join("")}${list.map(gcard).join("")}</div>${list.length ? "" : (subs.length ? "" : '<div class="empty">Nothing here yet.</div>')}`
+    : `<table class="tall">${filesHead(list.length + subs.length)}<tbody data-drag="1">${subRows}${list.map(f => fileRow(f, true, true)).join("") || (subs.length ? "" : '<tr><td colspan="4" class="empty">Nothing here yet.</td></tr>')}</tbody></table>`;
   return `<div class="crumbs">${crumbs.join(" / ")}</div><div class="head"><h1>Files</h1><button class="btn" id="b-up" type="button">${I.up} Upload files</button></div>
   <div class="drop">Drag and drop files anywhere on this page to upload${cur ? " into " + esc(cur) : ""}.</div>
   <h2>${cur ? esc(cur.split("/").pop()) : "All Files"}</h2><div class="seg">${seg}</div>
-  <label class="find">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 16)}<input id="fq" placeholder="Search files" value="${esc(term)}"></label>
+  <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
+    <label class="find" style="flex:1;min-width:200px">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 16)}<input id="fq" placeholder="Search files" value="${esc(term)}"></label>${modeSwitch()}
+  </div>
   <div id="selbar" class="${sel.size ? "selbar" : "selbar-empty"}">${selBarHtml()}</div>
-  ${list.length > 1 ? '<p class="sub2" style="margin:-4px 0 10px;font-size:12px">Click to select, double-click to preview, right-click for more. Hold a file for half a second to drag it to reorder.</p>' : ""}
-  <table class="tall">${filesHead(list.length + subs.length)}<tbody data-drag="1">
-  ${subs.map(p => `<tr class="go" data-go="#/files/${encodeURIComponent(p)}"><td><div class="nm">${I.folder}<span class="t">${esc(p.split("/").pop())}</span></div></td><td colspan="3" class="sub2">${data.files.filter(f => (f.path || "") === p).length} files</td></tr>`).join("")}
-  ${list.map(f => fileRow(f, true, true)).join("") || (subs.length ? "" : '<tr><td colspan="4" class="empty">Nothing here yet.</td></tr>')}</tbody></table>`;
+  ${list.length > 1 && mode === "list" ? '<p class="sub2" style="margin:-4px 0 10px;font-size:12px">Click to select, double-click to preview, right-click for more. Hold a file for half a second to drag it to reorder.</p>' : ""}
+  ${body}`;
+}
+function trashPage() {
+  const list = (trashFiles || []).filter(f => (`${f.name}.${f.ext}`).toLowerCase().includes(term));
+  return `<div class="head"><h1>Trash</h1></div>
+  <p class="sub2" style="margin:-28px 0 20px">Files here can be restored, or deleted forever.</p>
+  ${trashErr ? `<div class="note plain">${I.warn}<span>${esc(trashErr)}</span></div>` : ""}
+  <label class="find">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 16)}<input id="fq" placeholder="Search Trash" value="${esc(term)}"></label>
+  <div id="selbar" class="${sel.size ? "selbar" : "selbar-empty"}">${selBarHtml()}</div>
+  ${mode === "grid"
+    ? `<div class="gridfiles">${list.map(gcard).join("")}</div>${list.length ? "" : '<div class="empty">Trash is empty.</div>'}`
+    : `<table class="tall">${filesHead(list.length)}<tbody>${list.map(f => fileRow(f, true, true)).join("") || '<tr><td colspan="4" class="empty">Trash is empty.</td></tr>'}</tbody></table>`}`;
 }
 function drivePage(k) {
   const a = acct(k); if (!a) return `<div class="empty">Drive not found. <a class="link" href="#/">Back to dashboard</a></div>`;
@@ -264,30 +400,43 @@ async function render() {
   side(h);
   if (!data) { v.innerHTML = gate() || '<div class="empty">Loading…</div>'; return; }
   if (pal) { v.innerHTML = paletteView(); return; }
-  v.innerHTML = gate() + (p[0] === "" ? overview() : p[0] === "files" ? files(h) : p[0] === "drive" ? drivePage(decodeURIComponent(p[1] || "")) : p[0] === "accounts" ? overview() : '<div class="empty">Page not found.</div>');
+  if (p[0] === "trash") {
+    if (trashFiles === null && !trashBusy) { await loadTrash(); }
+    v.innerHTML = gate() + trashPage();
+  } else {
+    v.innerHTML = gate() + (p[0] === "" ? overview() : p[0] === "files" ? files(h) : p[0] === "drive" ? drivePage(decodeURIComponent(p[1] || "")) : p[0] === "accounts" ? overview() : '<div class="empty">Page not found.</div>');
+  }
   const f = $("#fq") || $("#dq") || $("#dq2"); if (f && term) { f.focus(); f.setSelectionRange(term.length, term.length); }
 }
 
 // ---------- selecting, opening and right-clicking files ----------
 const rowFile = e => {
-  const tr = e.target.closest("tbody[data-drag] tr[data-id]");
+  const tr = e.target.closest(PICK);
   if (!tr || e.target.closest("button,a,input,label")) return null;
-  return find(tr.dataset.id);
+  return findAny(tr.dataset.id);
 };
-const visibleIds = () => [...document.querySelectorAll("#view tbody[data-drag] tr[data-id]")].map(r => r.dataset.id);
+const visibleIds = () => [...document.querySelectorAll("#view " + PICK)].map(r => r.dataset.id);
 
 $("#view").addEventListener("click", e => {
-  // The bar above the list: Download, Delete and Clear act on every selected file.
+  // The bar above the list: Download, Trash, Restore, Delete forever and Clear act on every selected file.
   const act = e.target.closest("[data-selact]");
   if (act) {
     const k = act.dataset.selact;
     if (k === "clear") { sel.clear(); lastSel = null; paintSel(); }
     if (k === "dl") downloadMany(selFiles());
-    if (k === "rm") removeMany(selFiles());
+    if (k === "trash") setTrashed(selFiles(), true);
+    if (k === "restore") setTrashed(selFiles(), false);
+    if (k === "forever") { const list = selFiles(); deleteForever(list.flatMap(f => f.parts || [{ acc: f.acc, id: f.id }]), `${list.length} file${list.length > 1 ? "s" : ""}`); }
+    return;
+  }
+  if (e.target.closest("[data-mode]")) {
+    mode = e.target.closest("[data-mode]").dataset.mode;
+    localStorage.setItem("synx.mode", mode);
+    render();
     return;
   }
   if (e.target.closest("button,a,input,label")) return;
-  const tr = e.target.closest("tbody[data-drag] tr[data-id]");
+  const tr = e.target.closest(PICK);
   if (!tr) return;
   const id = tr.dataset.id;
   if (e.ctrlKey || e.metaKey) { sel.has(id) ? sel.delete(id) : sel.add(id); }
@@ -311,36 +460,66 @@ $("#view").addEventListener("dblclick", e => {
   $("#view").addEventListener("pointerup", e => {
     if (e.pointerType !== "touch") return;
     if (e.target.closest("button,a,input,label")) return;
-    const tr = e.target.closest("tbody[data-drag] tr[data-id]");
+    const tr = e.target.closest(PICK);
     if (!tr) return;
     const id = tr.dataset.id, now = performance.now(), x = e.clientX, y = e.clientY;
     if (last && last.id === id && now - last.t < 350 && Math.hypot(x - last.x, y - last.y) < 40) {
       last = null;
-      const f = find(id);
+      const f = findAny(id);
       if (f) previewFile(f);
     } else last = { id, t: now, x, y };
   });
 }
-// Right-click a file for its menu. Right-clicking an unselected file selects it first.
+// Right-click: files, and folders in the Files page. Drive rows are handled by menu.js.
 $("#view").addEventListener("contextmenu", e => {
-  const tr = e.target.closest("tbody[data-drag] tr[data-id]");
+  const folderRow = e.target.closest("[data-folder]");
+  if (folderRow && !e.target.closest(PICK)) {
+    e.preventDefault();
+    const p = folderRow.dataset.folder;
+    const inside = data.files.filter(f => (f.path || "") === p || (f.path || "").startsWith(p + "/"));
+    const folders = data.folders.filter(x => x.path === p);
+    openCtx(e.clientX, e.clientY, [
+      { label: `Download folder (${inside.length})`, run: () => downloadMany(inside) },
+      { label: "Move folder to Trash", run: () => setTrashed(folders.map(x => ({ acc: x.acc, id: x.id })), true) },
+      { label: "Delete folder forever", danger: true, run: () => deleteForever(folders.map(x => ({ acc: x.acc, id: x.id })), `the folder “${p.split("/").pop()}” and everything in it`) },
+      { label: "Properties", run: () => showProps(p.split("/").pop(), [["Name", p.split("/").pop()], ["Location", p], ["Files", String(inside.length)]]) },
+    ]);
+    return;
+  }
+  const tr = e.target.closest(PICK);
   if (!tr) return;
   e.preventDefault();
-  const f = find(tr.dataset.id);
+  const f = findAny(tr.dataset.id);
   if (!f) return;
   if (!sel.has(String(f.id))) { sel.clear(); sel.add(String(f.id)); lastSel = String(f.id); paintSel(); }
+  const trash = inTrash();
   if (sel.size > 1) {
+    const list = selFiles();
+    openCtx(e.clientX, e.clientY, trash
+      ? [
+          { label: `Download ${list.length} files`, run: () => downloadMany(list) },
+          { label: `Restore ${list.length} files`, run: () => setTrashed(list, false) },
+          { label: `Delete ${list.length} files forever`, danger: true, run: () => deleteForever(list.flatMap(x => x.parts || [{ acc: x.acc, id: x.id }]), `${list.length} files`) },
+        ]
+      : [
+          { label: `Download ${list.length} files`, run: () => downloadMany(list) },
+          { label: `Move ${list.length} files to Trash`, danger: true, run: () => setTrashed(list, true) },
+        ]);
+  } else if (trash) {
     openCtx(e.clientX, e.clientY, [
-      { label: `Download ${sel.size} files`, run: () => downloadMany(selFiles()) },
-      { label: `Delete ${sel.size} files`, danger: true, run: () => removeMany(selFiles()) },
+      { label: "Restore", run: () => setTrashed([f], false) },
+      { label: "Download", run: () => downloadMany([f]) },
+      { label: "Properties", run: () => showProps("Properties", fileProps(f)) },
+      { label: "Delete forever", danger: true, run: () => deleteForever(f.parts || [{ acc: f.acc, id: f.id }], `${f.name}.${f.ext}`) },
     ]);
   } else {
     openCtx(e.clientX, e.clientY, [
       { label: "Preview", run: () => previewFile(f) },
       { label: "Download", run: () => downloadMany([f]) },
       { label: "Rename", run: () => renameFile(f) },
-      { label: "Properties", run: () => showProps(f) },
-      { label: "Delete", danger: true, run: () => removeMany([f]) },
+      { label: "Share", run: () => openShare(f) },
+      { label: "Properties", run: () => showProps("Properties", fileProps(f)) },
+      { label: "Move to Trash", danger: true, run: () => setTrashed([f], true) },
     ]);
   }
 });
@@ -478,13 +657,7 @@ async function saveDrop() {
   orders[cur] = merged.slice(0, 400);
   render();
   try {
-    const r = await fetch("/api/order", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ folder: cur, ids: orders[cur] }),
-    });
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Could not save the order");
+    await j("/api/order", { method: "PUT", body: JSON.stringify({ folder: cur, ids: orders[cur] }) });
   } catch (x) {
     orders[cur] = prev;
     alert(x.message);
@@ -546,12 +719,13 @@ document.addEventListener("click", async e => {
   if (t.dataset.t) { type = t.dataset.t; render(); }
   if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); t.style.color = "var(--ok)"; setTimeout(() => t.style.color = "", 1200); } catch {} }
   if (t.dataset.dl) {
-    const f = find(t.dataset.dl), old = t.textContent;
+    const f = findAny(t.dataset.dl), old = t.textContent;
     try { t.disabled = true; await download(f, p => t.textContent = Math.round(p * 100) + "%"); } catch (x) { if (x.name !== "AbortError") alert(x.message); } finally { t.disabled = false; t.textContent = old; }
   }
   if (t.dataset.rm) {
-    const f = find(t.dataset.rm); if (!confirm(`Delete ${f.name}.${f.ext}? This removes it from Google Drive.`)) return;
-    try { await api.remove(f.parts || [{ acc: f.acc, id: f.id }]); sel.delete(String(f.id)); await refresh(); render(); } catch (x) { alert(x.message); }
+    const f = findAny(t.dataset.rm);
+    if (inTrash()) return deleteForever(f.parts || [{ acc: f.acc, id: f.id }], `${f.name}.${f.ext}`);
+    return setTrashed([f], true);
   }
   if (t.dataset.ren) {
     closeMenus(); const a = acct(t.dataset.ren), n = prompt("New name", a.n);
