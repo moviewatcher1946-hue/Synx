@@ -4,7 +4,8 @@ const TXT=new Set("txt md csv tsv json log xml html htm css js mjs ts jsx tsx py
 const MAX_IN_PAGE=80*2**20; // larger files are not pulled into memory
 const CBZ_MAX=2**30; // comics are read by byte range, so only the pages on screen are downloaded
 let url=null;
-function close(){const v=$("pvm");v.hidden=true;$("pvBody").innerHTML="";if(url){URL.revokeObjectURL(url);url=null}}
+let openGen=0; // each comic that is opened gets a new number; background work for an older comic stops
+function close(){openGen++;const v=$("pvm");v.hidden=true;$("pvBody").innerHTML="";if(url){URL.revokeObjectURL(url);url=null}}
 function show(title,html){$("pvTitle").textContent=title;$("pvBody").innerHTML=html;$("pvm").hidden=false}
 function driveLink(f){return f.parts?null:`https://drive.google.com/file/d/${encodeURIComponent(f.id)}/preview`}
 function fallback(f,why){
@@ -61,8 +62,8 @@ async function rangeOf(file,from,to){
 }
 
 // ---------- CBZ comics ----------
-// A CBZ is a ZIP archive of page images. Only the archive's index is read at first. Pages are then read ahead
-// of the reader and kept, so turning a page usually finds it already loaded.
+// A CBZ is a ZIP archive of page images. Only the archive's index is read at first. Pages are then read as
+// needed, and the reader fills in the rest in the background without blocking the screen.
 const IMG_PAGE=/\.(jpe?g|png|gif|webp)$/i;
 const damaged=()=>new Error("This comic archive is damaged.");
 async function openCbz(file){
@@ -107,45 +108,59 @@ async function readEntry(file,en){
  throw new Error("This comic uses a compression method that isn't supported.");
 }
 
+// The first page of a comic, for its thumbnail in the file list. Returns a Blob, or null.
+export async function comicCover(f){
+ const pages=await openCbz(f);
+ return pages.length?pages[0].read():null;
+}
+
 async function openComic(f,title){
  if(f.bytes>CBZ_MAX)return fallback(f,"This comic is too large to read here.");
+ const gen=++openGen;
  show(title,`<p class="pvnote">Opening comic…</p>`);
  try{
   const pages=await openCbz(f);
   if(!pages.length)return fallback(f,"No pages were found in this comic.");
+  if(gen!==openGen)return;
   let i=0,seq=0;
   show(title,`<div class="cbz"><div class="cbzbar"><button type="button" id="cbzPrev">‹ Previous</button><span id="cbzPos"></span><button type="button" id="cbzFs">Full screen</button><button type="button" id="cbzNext">Next ›</button></div><div class="cbzpage" id="cbzPage"><img class="pvimg" id="cbzImg" alt=""></div></div>`);
-  // Pages are read ahead of the reader and kept in memory, so turning to a page that is already loaded is instant.
-  // AHEAD pages after the current one are fetched in the background; BEHIND pages before it are kept too.
-  const AHEAD=4,BEHIND=1,KEEP=16;
+  // Every page that has been read is kept, so turning to it again is instant.
   const cache=new Map();
   const get=n=>{
    if(n<0||n>=pages.length)return null;
-   if(!cache.has(n)){
-    cache.set(n,pages[n].read().catch(err=>{cache.delete(n);throw err}));
-    // Keep the cache small: drop the page furthest from the one on screen.
-    if(cache.size>KEEP){
-     const far=[...cache.keys()].sort((a,b)=>Math.abs(b-i)-Math.abs(a-i))[0];
-     if(far!==undefined&&far!==i)cache.delete(far);
-    }
-   }
+   if(!cache.has(n))cache.set(n,pages[n].read().catch(err=>{cache.delete(n);throw err}));
    return cache.get(n);
   };
-  const prefetch=()=>{for(let d=1;d<=AHEAD;d++)get(i+d)?.catch(()=>{});for(let d=1;d<=BEHIND;d++)get(i-d)?.catch(()=>{})};
+  // Background pre-rendering: every 20th page first (a quick sample of the whole comic), then the rest.
+  // Two pages are read at a time. Nothing waits on this, and it stops when the comic is closed or replaced.
+  const order=[];
+  for(let n=0;n<pages.length;n+=20)order.push(n);
+  for(let n=0;n<pages.length;n++)if(n%20)order.push(n);
+  let next=0,done=0;
+  const updateCount=()=>{const el=$("cbzPos");if(el&&gen===openGen)el.dataset.ready=`${done}/${pages.length}`};
+  const worker=async()=>{
+   while(next<order.length){
+    if(gen!==openGen)return;
+    const n=order[next++];
+    try{await get(n)}catch{}
+    done++;updateCount();
+    await new Promise(r=>setTimeout(r,0)); // let the screen update between pages
+   }
+  };
+  setTimeout(()=>{worker();worker()},0);
   const draw=async()=>{
    const my=++seq,img=$("cbzImg");
    const blob=await get(i);
    if(my!==seq||!img.isConnected||!blob)return;   // a newer page was asked for meanwhile
-   const next=URL.createObjectURL(blob);
-   img.src=next;img.alt=pages[i].name;
+   const nextUrl=URL.createObjectURL(blob);
+   img.src=nextUrl;img.alt=pages[i].name;
    // Wait until the browser has decoded the picture, so the page appears whole and does not flicker.
    try{await img.decode()}catch{}
-   if(my!==seq){URL.revokeObjectURL(next);return}
+   if(my!==seq){URL.revokeObjectURL(nextUrl);return}
    if(url)URL.revokeObjectURL(url);
-   url=next;
+   url=nextUrl;
    $("cbzPos").textContent=`${i+1} / ${pages.length}`;
    $("cbzPrev").disabled=i===0;$("cbzNext").disabled=i===pages.length-1;
-   prefetch();
   };
   const go=d=>{const n=i+d;if(n<0||n>=pages.length)return;i=n;draw().catch(x=>say(x.message))};
   $("cbzPrev").onclick=()=>go(-1);
@@ -173,7 +188,7 @@ async function openComic(f,title){
   pg.onpointerup=endSwipe;
   pg.onpointercancel=e=>{if(e.pointerId===sid)sid=null};
   const key=e=>{
-   if($("pvm").hidden){removeEventListener("keydown",key);return}
+   if($("pvm").hidden||gen!==openGen){removeEventListener("keydown",key);return}
    if(e.key==="ArrowRight")go(1);else if(e.key==="ArrowLeft")go(-1);
   };
   addEventListener("keydown",key);
