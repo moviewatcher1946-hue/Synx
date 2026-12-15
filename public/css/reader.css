@@ -1,0 +1,27 @@
+/* Comic reader (CBZ) and the preview window. Loaded after render.css, so these rules win.
+   Pages keep their own shape: the width comes from the page's aspect ratio, never a forced box. */
+
+/* Reader layout */
+.cbz{width:100%;display:flex;flex-direction:column;gap:10px;align-items:stretch}
+.cbzbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
+.cbzbar button{min-height:44px;min-width:44px;padding:8px 14px;background:transparent;border:.8px solid rgba(255,255,255,.4);color:var(--btn);font-size:14px;line-height:20px;transition:background .15s,border-color .15s}
+.cbzbar button:hover:not(:disabled){background:var(--card2);border-color:rgba(255,255,255,.6)}
+.cbzbar button:active:not(:disabled){background:var(--side)}
+.cbzbar button:disabled{color:var(--line);border-color:var(--line);cursor:not-allowed}
+#cbzPos{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cbzpage{display:flex;justify-content:center;width:100%}
+
+/* The page: natural proportions, fitted to the window's height on desktop, full width on phones */
+.cbz img.pvimg{display:block;width:auto;height:auto;max-width:100%;max-height:calc(min(86vh,900px) - 150px);object-fit:contain;border-radius:0}
+
+/* Phones: the preview covers the whole screen, with bigger tap targets */
+@media (max-width:900px){
+ .pv{padding:0}
+ .pvbox{width:100%;height:100%;border:0}
+ .pvhead{padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px}
+ .pvhead .del{min-height:44px;min-width:44px}
+ .pvbody{padding:8px 8px calc(env(safe-area-inset-bottom,0px) + 8px)}
+ .cbz img.pvimg{width:100%;max-width:100%;max-height:none}
+ .cbzbar button{padding:8px 12px}
+ .pvnote{font-size:15px}
+}
