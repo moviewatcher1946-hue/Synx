@@ -1,13 +1,88 @@
-// Right-click menu for drive rows on the Overview page (Download entire drive, Properties).
-// File rows are handled in app.js. This file only handles drive rows, and it runs first in the capture phase.
+// Extra behaviour for the dashboard that lives outside app.js:
+//  - Right-click on a drive card (Download entire drive, Properties).
+//  - Video and audio play in the built-in player: double-click, double-tap, or Play in the file's right-click menu.
 import { api } from "../../js/api.js";
 import { download } from "../../js/drive.js";
+import { playable, openPlayer, initPlayer } from "../../js/player.js";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+// Streaming needs the service worker (it serves /media). Register it, then set up the player.
+navigator.serviceWorker?.register("/sw.js").catch(() => {});
+initPlayer();
+
+// ---------- the overview snapshot, cached for half a minute ----------
+let snap = null, snapAt = 0, snapById = new Map();
+async function overviewData() {
+  if (!snap || Date.now() - snapAt > 30000) {
+    snap = await api.overview();
+    snapAt = Date.now();
+    snapById = new Map(snap.files.map(f => [String(f.id), f]));
+  }
+  return snap;
+}
+overviewData().catch(() => {});
+
+const PICKS = "#view [data-pick][data-id]";
+const playFile = f => openPlayer(f).catch(x => alert(x.message));
+
+// ---------- double-click and double-tap: play video and audio ----------
+// Runs first (capture phase). Other files keep their normal double-click (the preview window).
+document.addEventListener("dblclick", e => {
+  const row = e.target.closest(PICKS);
+  if (!row || e.target.closest("button,a,input,label")) return;
+  const f = snapById.get(row.dataset.id);
+  if (!f || !playable(String(f.ext || "").toLowerCase())) return;
+  e.stopImmediatePropagation();
+  e.preventDefault();
+  playFile(f);
+}, true);
+
+let lastTap = null;
+document.addEventListener("pointerup", e => {
+  if (e.pointerType !== "touch") return;
+  const row = e.target.closest(PICKS);
+  if (!row || e.target.closest("button,a,input,label")) { lastTap = null; return; }
+  const f = snapById.get(row.dataset.id);
+  if (!f || !playable(String(f.ext || "").toLowerCase())) return;
+  const now = performance.now();
+  if (lastTap && lastTap.id === row.dataset.id && now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) {
+    lastTap = null;
+    e.stopImmediatePropagation();
+    playFile(f);
+  } else lastTap = { id: row.dataset.id, t: now, x: e.clientX, y: e.clientY };
+}, true);
+
+// ---------- right-click: add Play to the file menu for video and audio ----------
+// app.js builds the file menu. This adds a Play item at the top when the file can play. Nothing else changes.
+let ctxId = null;
+document.addEventListener("contextmenu", e => {
+  const row = e.target.closest(PICKS);
+  ctxId = row ? row.dataset.id : null;
+}, true);
+new MutationObserver(muts => {
+  for (const m of muts) for (const n of m.addedNodes) {
+    if (!(n instanceof HTMLElement) || !n.classList.contains("ctx")) continue;
+    const f = ctxId && snapById.get(ctxId);
+    if (!f || !playable(String(f.ext || "").toLowerCase())) continue;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "menuitem");
+    b.dataset.play = "1";
+    b.textContent = "Play";
+    n.insertBefore(b, n.firstChild);
+    n.addEventListener("click", e => {
+      if (!e.target.closest("button[data-play]")) return;
+      e.stopImmediatePropagation();
+      n.remove();
+      playFile(f);
+    }, true);
+  }
+}).observe(document.body, { childList: true });
+
+// ---------- right-click on a drive card ----------
 let menu = null;
 const closeMenu = () => { menu?.remove(); menu = null; };
-
 function openMenu(x, y, items) {
   closeMenu();
   menu = document.createElement("div");
@@ -30,13 +105,6 @@ addEventListener("pointerdown", e => { if (menu && !menu.contains(e.target)) clo
 addEventListener("scroll", closeMenu, true);
 addEventListener("resize", closeMenu);
 addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
-
-// The overview's data is cached for half a minute, so opening the menu does not reload every drive.
-let cache = null, cachedAt = 0;
-async function overviewData() {
-  if (!cache || Date.now() - cachedAt > 30000) { cache = await api.overview(); cachedAt = Date.now(); }
-  return cache;
-}
 
 function showProps(title, rows) {
   $("#pvTitle").textContent = title;
