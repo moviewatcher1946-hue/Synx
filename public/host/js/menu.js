@@ -2,7 +2,7 @@
 //  - The file rows have no Download or Trash buttons. Their actions are in the right-click menu.
 //  - The file right-click menu is the classic one: Download, Rename, Share, Properties, Delete.
 //  - On the Files page and on a drive's page: thumbnails (images and comic covers), and selection.
-//  - On a drive's page: List / Grid toggle.
+//  - On the Files page and on a drive's page: List / Grid icon buttons at the right of the title row.
 //  - Right-click on a drive card (Download entire drive, Properties).
 //  - Video and audio play in the built-in player: double-click, double-tap, or Play in the file's right-click menu.
 import { api } from "../../js/api.js";
@@ -52,11 +52,13 @@ const rules = [
   ".ctx button:hover{background:#272727;color:#fff}",
   ".ctx button.danger{color:#f0989e}",
   ".ctx button.danger:hover{background:#272727;color:#f0989e}",
-  // List / Grid toggle on a drive's page
-  ".modeseg{display:inline-flex;border:.8px solid #4d4d4d;margin:0 0 14px}",
-  ".modeseg button{height:30px;padding:4px 14px;background:none;border:0;color:#c7c7c7;font:500 13px/18px Inter,system-ui,sans-serif;cursor:pointer}",
-  ".modeseg button.on{background:#2a0052;color:#fff}",
-  ".modeseg button:hover:not(.on){color:#fff}",
+  // List / Grid icon buttons, at the right of the title row (like the Drives header)
+  "#modetoggle{display:inline-flex;gap:8px;align-items:center;margin-left:auto;flex:none}",
+  "#modetoggle button{width:40px;height:40px;display:grid;place-items:center;padding:0;background:transparent;border:.8px solid #4d4d4d;border-radius:0;color:#c7c7c7;cursor:pointer}",
+  "#modetoggle button:hover{color:#fff;border-color:#8a8a8a}",
+  "#modetoggle button.on{background:#2a0052;border-color:#2a0052;color:#fff}",
+  // The old text toggles are replaced by the icons above
+  ".seg.modes,#drivemode{display:none!important}",
   // Thumbnails
   ".thumbimg{width:100%;height:100%;object-fit:cover;display:block}",
   ".lthumb{width:34px;height:34px;flex:none;display:inline-grid;place-items:center;margin-right:10px;overflow:hidden;background:#141414;color:#8a8a8a;vertical-align:middle}",
@@ -131,11 +133,42 @@ function watchThumbs(root) {
 const view = document.getElementById("view");
 const icon = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg>`;
 
+// ---------- List / Grid icons ----------
+const KEY = "synx.mode";
+const modeNow = () => (localStorage.getItem(KEY) === "grid" ? "grid" : "list");
+const ICON_GRID = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></svg>';
+const ICON_LIST = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
+function modeToggle() {
+  let t = document.getElementById("modetoggle");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "modetoggle";
+    t.innerHTML = `<button type="button" data-mode="grid" aria-label="Grid view" title="Grid">${ICON_GRID}</button><button type="button" data-mode="list" aria-label="List view" title="List">${ICON_LIST}</button>`;
+    // app.js handles the click on the Files page (it re-draws the page). This only remembers the choice here.
+    t.addEventListener("click", e => {
+      const b = e.target.closest("button[data-mode]");
+      if (!b) return;
+      localStorage.setItem(KEY, b.dataset.mode);
+      refreshModes();
+    });
+  }
+  t.querySelectorAll("button[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === modeNow()));
+  return t;
+}
+function refreshModes() { tagDrivePage(); tagFilesPage(); }
+
 // Files page and Trash page: add thumbnail slots to the rows and cards that have a file the app knows about.
 // Rows and cards are only marked here; nothing is downloaded until a thumbnail scrolls into view.
 function tagFilesPage() {
   const h = location.hash;
   if (!(h.startsWith("#/files") || h.startsWith("#/trash"))) return;
+  if (h.startsWith("#/files")) {
+    const head = view.querySelector(".head");
+    if (head) {
+      const t = modeToggle();
+      if (t.parentNode !== head) head.appendChild(t);
+    }
+  }
   view.querySelectorAll("[data-pick][data-id]").forEach(el => {
     const f = snapById.get(String(el.dataset.id));
     if (!f || !isThumb(f)) return;
@@ -156,9 +189,7 @@ function tagFilesPage() {
   watchThumbs(view);
 }
 
-// ---------- drive pages: List / Grid, selection, thumbnails ----------
-const KEY = "synx.mode";
-let driveMode = localStorage.getItem(KEY) === "grid" ? "grid" : "list";
+// ---------- drive pages: selection, thumbnails, List / Grid ----------
 const driveKey = () => { const m = /^#\/drive\/(.+)$/.exec(location.hash); return m ? decodeURIComponent(m[1]) : null; };
 
 async function tagDrivePage() {
@@ -176,25 +207,14 @@ async function tagDrivePage() {
     bar.className = "selbar-empty";
     table.parentNode.insertBefore(bar, table);
   }
-  // List / Grid toggle
-  let seg = document.getElementById("drivemode");
-  if (!seg) {
-    seg = document.createElement("div");
-    seg.id = "drivemode";
-    seg.className = "modeseg";
-    seg.innerHTML = `<button type="button" data-m="list">List</button><button type="button" data-m="grid">Grid</button>`;
-    seg.addEventListener("click", e => {
-      const b = e.target.closest("button[data-m]");
-      if (!b) return;
-      driveMode = b.dataset.m;
-      localStorage.setItem(KEY, driveMode);
-      tagDrivePage();
-    });
-    table.parentNode.insertBefore(seg, table);
+  // The List / Grid icons go at the right of the title row
+  const head = view.querySelector(".head");
+  if (head) {
+    const t = modeToggle();
+    if (t.parentNode !== head) head.appendChild(t);
   }
-  seg.querySelectorAll("button[data-m]").forEach(b => b.classList.toggle("on", b.dataset.m === driveMode));
 
-  // List rows: selectable, with a thumbnail for images and comics
+  // List rows: selectable
   table.querySelectorAll("tbody tr").forEach(tr => {
     const b = tr.querySelector("button[data-dl]");
     if (!b) return;
@@ -204,7 +224,7 @@ async function tagDrivePage() {
 
   // Grid: the same files as cards. The table is hidden while the grid shows.
   let gw = document.getElementById("gridwrap");
-  if (driveMode === "grid") {
+  if (modeNow() === "grid") {
     const files = data.files.filter(f => (f.acc === k || f.parts?.some(p => p.acc === k)));
     const key = k + "|" + files.length;
     if (!gw || gw.dataset.key !== key) {
