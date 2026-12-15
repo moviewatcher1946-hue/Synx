@@ -61,8 +61,8 @@ async function rangeOf(file,from,to){
 }
 
 // ---------- CBZ comics ----------
-// A CBZ is a ZIP archive of page images. Only the archive's index is read at first, then each page is read
-// when it is shown. Deflated pages are inflated with the browser's built-in DecompressionStream.
+// A CBZ is a ZIP archive of page images. Only the archive's index is read at first. Pages are then read ahead
+// of the reader and kept, so turning a page usually finds it already loaded.
 const IMG_PAGE=/\.(jpe?g|png|gif|webp)$/i;
 const damaged=()=>new Error("This comic archive is damaged.");
 async function openCbz(file){
@@ -115,29 +115,37 @@ async function openComic(f,title){
   if(!pages.length)return fallback(f,"No pages were found in this comic.");
   let i=0,seq=0;
   show(title,`<div class="cbz"><div class="cbzbar"><button type="button" id="cbzPrev">‹ Previous</button><span id="cbzPos"></span><button type="button" id="cbzFs">Full screen</button><button type="button" id="cbzNext">Next ›</button></div><div class="cbzpage" id="cbzPage"><img class="pvimg" id="cbzImg" alt=""></div></div>`);
-  // Pages already read are kept for a moment, so going back and forth is instant.
+  // Pages are read ahead of the reader and kept in memory, so turning to a page that is already loaded is instant.
+  // AHEAD pages after the current one are fetched in the background; BEHIND pages before it are kept too.
+  const AHEAD=4,BEHIND=1,KEEP=16;
   const cache=new Map();
   const get=n=>{
+   if(n<0||n>=pages.length)return null;
    if(!cache.has(n)){
-    const pr=pages[n].read().catch(err=>{cache.delete(n);throw err});
-    cache.set(n,pr);
-    if(cache.size>8)cache.delete(cache.keys().next().value);
+    cache.set(n,pages[n].read().catch(err=>{cache.delete(n);throw err}));
+    // Keep the cache small: drop the page furthest from the one on screen.
+    if(cache.size>KEEP){
+     const far=[...cache.keys()].sort((a,b)=>Math.abs(b-i)-Math.abs(a-i))[0];
+     if(far!==undefined&&far!==i)cache.delete(far);
+    }
    }
    return cache.get(n);
   };
+  const prefetch=()=>{for(let d=1;d<=AHEAD;d++)get(i+d)?.catch(()=>{});for(let d=1;d<=BEHIND;d++)get(i-d)?.catch(()=>{})};
   const draw=async()=>{
    const my=++seq,img=$("cbzImg");
-   img.style.opacity=".35";
-   const b=await get(i);
-   if(my!==seq||!img.isConnected)return;   // a newer page was asked for meanwhile
+   const blob=await get(i);
+   if(my!==seq||!img.isConnected||!blob)return;   // a newer page was asked for meanwhile
+   const next=URL.createObjectURL(blob);
+   img.src=next;img.alt=pages[i].name;
+   // Wait until the browser has decoded the picture, so the page appears whole and does not flicker.
+   try{await img.decode()}catch{}
+   if(my!==seq){URL.revokeObjectURL(next);return}
    if(url)URL.revokeObjectURL(url);
-   url=URL.createObjectURL(b);
-   img.src=url;img.alt=pages[i].name;img.style.opacity="1";
+   url=next;
    $("cbzPos").textContent=`${i+1} / ${pages.length}`;
    $("cbzPrev").disabled=i===0;$("cbzNext").disabled=i===pages.length-1;
-   // Start reading the next and previous pages while this one is on screen.
-   if(i+1<pages.length)get(i+1).catch(()=>{});
-   if(i>0)get(i-1).catch(()=>{});
+   prefetch();
   };
   const go=d=>{const n=i+d;if(n<0||n>=pages.length)return;i=n;draw().catch(x=>say(x.message))};
   $("cbzPrev").onclick=()=>go(-1);
