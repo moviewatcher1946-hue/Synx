@@ -1,5 +1,13 @@
 /* Dashboard styles that are not in host.css. Colours match the dashboard (dark, purple accent). */
 
+/* Sidebar collapse: the columns slide, and the labels fade out and back in */
+.app{transition:grid-template-columns .25s cubic-bezier(.2,.8,.2,1)}
+.side .nav span{display:inline-block;max-width:220px;overflow:hidden;white-space:nowrap;vertical-align:middle;transition:opacity .18s ease,max-width .25s cubic-bezier(.2,.8,.2,1)}
+.side .nav{transition:gap .25s cubic-bezier(.2,.8,.2,1),margin .25s cubic-bezier(.2,.8,.2,1),background-color .15s}
+.app.collapsed .nav{font-size:16px;gap:0;justify-content:center;margin:0 8px;width:calc(100% - 16px)}
+.app.collapsed .nav span{opacity:0;max-width:0}
+.app.collapsed .side h6,.app.collapsed .promo,.app.collapsed .back,.app.collapsed .sname .t{opacity:0;transition:opacity .15s ease}
+
 /* Reorder files: hold a row for half a second, then drag it. */
 tbody[data-drag] tr[data-id]{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background-color .15s}
 tbody[data-drag] tr[data-id]:hover{background:rgba(255,255,255,.035)}
@@ -22,6 +30,18 @@ tbody[data-drag] tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}
 .ctx button:hover{background:rgba(255,255,255,.08)}
 .ctx button.danger{color:#f0989e}
 
+/* Dialogs: Properties and Share */
+.dlg{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.dlgbox{width:min(540px,100%);max-height:85vh;overflow:auto;background:#0d0d0d;border:1px solid #4d4d4d;padding:20px 22px;border-radius:4px}
+.dlghead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.dlghead b{font-size:16px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dlg input,.dlg select{height:36px;padding:6px 10px;background:#272727;border:1px solid #4d4d4d;color:#f0f0f0;font:inherit;border-radius:4px}
+.dlg .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.dlg .lbl{font:12px var(--mono);text-transform:uppercase;letter-spacing:.05em;color:#b3b3b3;margin:18px 0 8px}
+.dlg .st{min-height:20px;margin-bottom:10px;color:#b8ffd7;font-size:14px}
+.dlg .st.bad{color:#f0989e}
+.dlg .sub2{color:#b3b3b3;font-size:14px}
+
 /* Preview window (files) */
 .pv{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px}
 .pv[hidden]{display:none}
@@ -36,8 +56,8 @@ tbody[data-drag] tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}
 .pvnote{margin:8px 0;font-size:14px;color:#a9a9b3;text-align:center}
 .pvnote a{color:#c4a8ff}
 .props{width:100%;border-collapse:collapse;font-size:14px}
-.props th{text-align:left;padding:8px 14px 8px 0;font-weight:500;color:#a9a9b3;white-space:nowrap;vertical-align:top}
-.props td{padding:8px 0;color:#f0f0f0;word-break:break-word}
+.props th{text-align:left;padding:8px 14px 8px 0;font-weight:500;color:#a9a9b3;white-space:nowrap;vertical-align:top;height:auto;border:0}
+.props td{padding:8px 0;color:#f0f0f0;word-break:break-word;height:auto;border:0}
 
 /* Comic reader (CBZ) */
 .cbz{width:100%;display:flex;flex-direction:column;gap:10px;align-items:stretch}
@@ -75,8 +95,9 @@ tbody[data-drag] tr.picked td:first-child{box-shadow:inset 3px 0 0 #8b5cf6}
  .cbzbar button{min-height:44px}
  #cbzFs{display:none}
  tbody[data-drag] tr[data-id]{touch-action:manipulation}
+ .app{transition:none}
 }
 
 @media (prefers-reduced-motion:reduce){
- .btn,.btn::after,.seg button,tbody[data-drag] tr[data-id]{transition:none!important;transform:none!important}
+ .btn,.btn::after,.seg button,tbody[data-drag] tr[data-id],.app,.side .nav,.side .nav span{transition:none!important;transform:none!important}
 }
