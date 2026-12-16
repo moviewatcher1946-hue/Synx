@@ -2,3 +2,8 @@
 .app{transition:grid-template-columns .2s ease}
 .side{transition:padding .2s ease}
 .side .nav{transition:margin .2s ease,width .2s ease,gap .2s ease}
+
+/* Press feedback on drive rows, matching Render's buttons (active:scale-[0.96]). */
+tbody tr.go .nm{transition:transform .12s ease}
+tbody tr.go:active .nm{transform:scale(.96)}
+tbody tr.go:active td{background:#1a1a1a;transition:background-color .05s}
