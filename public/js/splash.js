@@ -20,8 +20,10 @@
   // The welcome banner appears straight after the second line ("SERVICE WAKING UP"), before the third line.
   var BANNER_AT = 3400;
   var MIN_MS = 18000;
-  // If the files have not appeared by this time, the splash stays up and says so, instead of fading away.
+  // If the files have not appeared by this time, the splash says they are slow.
   var SLOW_MS = 30000;
+  // Last resort: after this long the splash fades anyway, so a stuck request cannot keep it up forever.
+  var GIVE_UP_MS = 45000;
   var COLS_ACROSS = 8;
   // Reference cell size: 84 px in a 1568 px wide window, so a cell is 84 / 1568 = 5.36% of the window width.
   var CELL_W_RATIO = 84 / 1568;
@@ -277,9 +279,11 @@
   if (!loaded) window.addEventListener('load', function () { loaded = true; maybeFade(); });
   var view = document.getElementById('view');
   if (view) new MutationObserver(maybeFade).observe(view, { childList: true, subtree: true });
-  // Nothing has appeared yet: keep the splash up and say so.
   setTimeout(function () {
-    if (!faded) addLine('STILL WAITING FOR YOUR FILES ...');
+    if (!faded) addLine('FILES ARE TAKING LONGER THAN USUAL ...');
   }, SLOW_MS);
+  setTimeout(function () {
+    if (!faded) { addLine('SHOWING WHAT IS AVAILABLE ...'); fade(); }
+  }, GIVE_UP_MS);
   maybeFade();
 })();
