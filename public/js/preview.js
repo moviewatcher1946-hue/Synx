@@ -85,7 +85,7 @@ async function openCbz(file){
  for(let n=0;n<count;n++){
   if(dv.getUint32(p,true)!==0x02014b50)throw damaged();
   const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nlen=dv.getUint16(p+28,true),xlen=dv.getUint16(p+30,true),clen=dv.getUint16(p+32,true),loff=dv.getUint32(p+42,true);
-  entries.push({name:td.decode(cd.subarray(p+46,p+46+nlen)),method,csize,loff});
+  entries.push({name:td.decode(cd.subarray(p+46,p+46+nlen)),method,csize,loff,nlen,xlen});
   p+=46+nlen+xlen+clen;
  }
  return entries
@@ -93,12 +93,17 @@ async function openCbz(file){
   .sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"}))
   .map(en=>({name:en.name,read:()=>readEntry(file,en)}));
 }
+// One request per page: the local header and the picture bytes come back together, since the header lengths are
+// already known from the central directory. Only if the local header disagrees does it take a second request.
 async function readEntry(file,en){
- const h=await rangeOf(file,en.loff,en.loff+29);
- const hv=new DataView(h.buffer,h.byteOffset,h.byteLength);
- if(hv.getUint32(0,true)!==0x04034b50)throw damaged();
- const start=en.loff+30+hv.getUint16(26,true)+hv.getUint16(28,true);
- const data=en.csize?await rangeOf(file,start,start+en.csize-1):new Uint8Array(0);
+ const guess=en.loff+30+en.nlen+en.xlen;
+ const first=await rangeOf(file,en.loff,guess+en.csize-1);
+ const fv=new DataView(first.buffer,first.byteOffset,first.byteLength);
+ if(fv.getUint32(0,true)!==0x04034b50)throw damaged();
+ const dataStart=en.loff+30+fv.getUint16(26,true)+fv.getUint16(28,true);
+ let data;
+ if(dataStart===guess)data=first.subarray(30+en.nlen+en.xlen);
+ else data=en.csize?await rangeOf(file,dataStart,dataStart+en.csize-1):new Uint8Array(0);
  const mime=/png$/i.test(en.name)?"image/png":/gif$/i.test(en.name)?"image/gif":/webp$/i.test(en.name)?"image/webp":"image/jpeg";
  if(en.method===0)return new Blob([data],{type:mime});
  if(en.method===8){
@@ -114,6 +119,9 @@ export async function comicCover(f){
  return pages.length?pages[0].read():null;
 }
 
+// How many pages ahead of the one on screen are loaded first, and how many run at the same time.
+const AHEAD=30, BEHIND=2, WORKERS=4;
+
 async function openComic(f,title){
  if(f.bytes>CBZ_MAX)return fallback(f,"This comic is too large to read here.");
  const gen=++openGen;
@@ -124,32 +132,44 @@ async function openComic(f,title){
   if(gen!==openGen)return;
   let i=0,seq=0;
   show(title,`<div class="cbz"><div class="cbzbar"><button type="button" id="cbzPrev">‹ Previous</button><span id="cbzPos"></span><button type="button" id="cbzFs">Full screen</button><button type="button" id="cbzNext">Next ›</button></div><div class="cbzpage" id="cbzPage"><img class="pvimg" id="cbzImg" alt=""></div></div>`);
-  // Every page that has been read is kept, so turning to it again is instant.
-  const cache=new Map();
+  // Every page that has been read (or is being read) is kept, so turning to it again is instant.
+  const cache=new Map(),failed=new Set();
   const get=n=>{
    if(n<0||n>=pages.length)return null;
-   if(!cache.has(n))cache.set(n,pages[n].read().catch(err=>{cache.delete(n);throw err}));
+   if(!cache.has(n)){
+    cache.set(n,pages[n].read().catch(err=>{cache.delete(n);failed.add(n);throw err}));
+   }
    return cache.get(n);
   };
-  // Background pre-rendering: every 20th page first (a quick sample of the whole comic), then the rest.
-  // Two pages are read at a time. Nothing waits on this, and it stops when the comic is closed or replaced.
-  const order=[];
-  for(let n=0;n<pages.length;n+=20)order.push(n);
-  for(let n=0;n<pages.length;n++)if(n%20)order.push(n);
-  let next=0,done=0;
+  // Which page to read next: the pages just ahead of the one on screen come first, then the two before it,
+  // then the rest of the comic in order. Turning a page re-aims this, so the next pages are already waiting.
+  const pickNext=()=>{
+   const want=[];
+   for(let d=0;d<=AHEAD;d++)want.push(i+d);
+   for(let d=1;d<=BEHIND;d++)want.push(i-d);
+   for(const n of want)if(n>=0&&n<pages.length&&!cache.has(n)&&!failed.has(n))return n;
+   for(let n=0;n<pages.length;n++)if(!cache.has(n)&&!failed.has(n))return n;
+   return -1;
+  };
+  let active=0,done=0;
   const updateCount=()=>{const el=$("cbzPos");if(el&&gen===openGen)el.dataset.ready=`${done}/${pages.length}`};
-  const worker=async()=>{
-   while(next<order.length){
-    if(gen!==openGen)return;
-    const n=order[next++];
-    try{await get(n)}catch{}
-    done++;updateCount();
-    await new Promise(r=>setTimeout(r,0)); // let the screen update between pages
+  // Keeps up to WORKERS page reads running at once. Called on open and after each page turn.
+  const kick=()=>{
+   if(gen!==openGen)return;
+   while(active<WORKERS){
+    const n=pickNext();
+    if(n<0)break;
+    active++;
+    get(n).catch(()=>{}).finally(()=>{
+     active--;done++;updateCount();
+     if(gen===openGen)kick();
+    });
    }
   };
-  setTimeout(()=>{worker();worker()},0);
+  kick();
   const draw=async()=>{
    const my=++seq,img=$("cbzImg");
+   kick();
    const blob=await get(i);
    if(my!==seq||!img.isConnected||!blob)return;   // a newer page was asked for meanwhile
    const nextUrl=URL.createObjectURL(blob);
