@@ -29,3 +29,23 @@ tbody tr.go:active td{background:#1a1a1a;transition:background-color .05s}
 #modetoggle button{transition:background-color .3s ease,border-color .3s ease,color .3s ease,transform .12s ease}
 #modetoggle button:active{transform:scale(.96)}
 #modetoggle button.on{transition:background-color .3s ease,border-color .3s ease,color .3s ease}
+
+/* Square corners everywhere: the dashboard is square, like Render. */
+.selbar,.drag-ghost,.ctx,.ctx button,.dlgbox,.pvbox,#pvClose,.cbzbar button,.promo,.pop,.dlg input,.dlg select,.gcard,#loadlog{border-radius:0!important}
+
+/* Micro-interactions, in the style of Render: short colour and press transitions, nothing bouncy. */
+.btn,.seg button,.tab,.nav,.cell,.sxbtn,.sxicon,.sxws,.dots,.link,.copy,.pop button,.ctx button,.res a,.gcard,.folders > *,.prog i,.find input,.search input,.palin input{transition:background-color .15s ease,color .15s ease,border-color .15s ease,transform .12s ease,box-shadow .15s ease,opacity .15s ease}
+.btn:active:not(:disabled),.seg button:active,.tab:active,.nav:active,.cell:active,.sxbtn:active,.sxicon:active,.sxws:active,.dots:active,.pop button:active,.ctx button:active,.gcard:active{transform:scale(.96)}
+.nav:hover,.pop button:hover,.res a:hover{background-color:#1f1f1f}
+.sxbtn:hover,.sxicon:hover,.sxws:hover,.cell:hover{background-color:#1a1a1a}
+.gcard:hover{border-color:#8a8a8a}
+.dots:hover,.link:hover,.copy:hover{color:#fff}
+.find:focus-within,.search:focus-within{border-color:#b3b3b3}
+
+/* Page content fades in when it is drawn, a little like Render's page changes. */
+#view > *{animation:view-in .2s ease both}
+@keyframes view-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
