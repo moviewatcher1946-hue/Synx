@@ -20,7 +20,8 @@
   // The welcome banner appears straight after the second line ("SERVICE WAKING UP"), before the third line.
   var BANNER_AT = 3400;
   var MIN_MS = 18000;
-  var MAX_MS = 28000;
+  // If the files have not appeared by this time, the splash stays up and says so, instead of fading away.
+  var SLOW_MS = 30000;
   var COLS_ACROSS = 8;
   // Reference cell size: 84 px in a 1568 px wide window, so a cell is 84 / 1568 = 5.36% of the window width.
   var CELL_W_RATIO = 84 / 1568;
@@ -76,8 +77,7 @@
   var faded = false;
   var minDone = false;
   var loaded = document.readyState === 'complete';
-  // The full intro (with its minimum time) runs only on the overview page. Any other page shows the splash
-  // only until its files are on screen, so a file list never appears half-loaded.
+  // The overview also waits for its minimum time. Every page waits until its files are on screen.
   var onOverview = location.hash === '' || location.hash === '#' || location.hash === '#/';
 
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -230,11 +230,12 @@
     }
   }
 
-  function showStep(k) {
+  function addLine(text) {
     var line = document.createElement('div');
-    line.innerHTML = '<span class="t">' + stamp() + '</span>' + STEPS[k];
+    line.innerHTML = '<span class="t">' + stamp() + '</span>' + text;
     logEl.appendChild(line);
   }
+  function showStep(k) { addLine(STEPS[k]); }
 
   function showBanner() {
     var pre = document.createElement('pre');
@@ -257,9 +258,11 @@
     return !!v && v.children.length > 0 && !/Loading/.test(v.textContent);
   }
 
+  // The splash only goes once the files are on screen. The overview also needs its minimum time and the page load.
   function maybeFade() {
-    if (!onOverview) { if (viewReady()) fade(); return; }
-    if (minDone && loaded) fade();
+    if (!viewReady()) return;
+    if (onOverview && !(minDone && loaded)) return;
+    fade();
   }
 
   build();
@@ -272,10 +275,11 @@
   setTimeout(showBanner, BANNER_AT);
   setTimeout(function () { minDone = true; maybeFade(); }, MIN_MS);
   if (!loaded) window.addEventListener('load', function () { loaded = true; maybeFade(); });
-  if (!onOverview) {
-    var view = document.getElementById('view');
-    if (view) new MutationObserver(maybeFade).observe(view, { childList: true, subtree: true });
-    maybeFade();
-  }
-  setTimeout(fade, MAX_MS);
+  var view = document.getElementById('view');
+  if (view) new MutationObserver(maybeFade).observe(view, { childList: true, subtree: true });
+  // Nothing has appeared yet: keep the splash up and say so.
+  setTimeout(function () {
+    if (!faded) addLine('STILL WAITING FOR YOUR FILES ...');
+  }, SLOW_MS);
+  maybeFade();
 })();
