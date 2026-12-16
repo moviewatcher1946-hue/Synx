@@ -1,4 +1,4 @@
-import express from "express";import fs from "node:fs";import path from "node:path";import {fileURLToPath} from "node:url";
+import express from "express";import compression from "compression";import fs from "node:fs";import path from "node:path";import {fileURLToPath} from "node:url";
 import {cfg} from "./config.js";import {authed,login} from "./middleware/auth.js";
 import auth from "./routes/auth.js";import accounts from "./routes/accounts.js";import files from "./routes/files.js";import upload from "./routes/upload.js";import assistant from "./routes/assistant.js";import views from "./routes/views.js";
 const pub=path.join(path.dirname(fileURLToPath(import.meta.url)),"../public");
@@ -9,6 +9,9 @@ const fill=n=>fs.readFileSync(path.join(pub,n),"utf8")
  .replace("{{SITE_VERIFICATION}}",cfg.siteVerification?`<meta name="google-site-verification" content="${esc(cfg.siteVerification)}">`:"");
 const PAGE=Object.fromEntries(["home.html","privacy.html","terms.html"].map(n=>[n,fill(n)]));
 const app=express();app.disable("x-powered-by");app.set("trust proxy",1);
+// Compress text responses (JSON listings, pages, scripts, styles) before they leave the server. Skips server-sent events
+// (the assistant's live replies), which must not be buffered, and images and video, which are already compressed.
+app.use(compression({filter:(req,res)=>!String(res.getHeader("Content-Type")||"").includes("event-stream")&&compression.filter(req,res)}));
 app.use((req,res,next)=>{res.set({
  "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src https://drive.google.com blob:; connect-src 'self' https://www.googleapis.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
  "X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin"});next()});
