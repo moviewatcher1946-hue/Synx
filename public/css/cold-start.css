@@ -1,0 +1,51 @@
+/* Cold-start splash for the main Synx app (public/index.html). Scoped under #splash so it
+   does not clash with the app's own styles. Based on public/waking/waking.css. */
+#splash{position:fixed;inset:0;z-index:9999;background:#141414;color:#E3E3E3;font:16px/24px "DM Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;-webkit-font-smoothing:antialiased;overflow:hidden;transition:opacity .45s ease}
+#splash.gone{opacity:0;pointer-events:none}
+
+#splash .cs-brand{position:absolute;left:74px;top:62px;display:flex;align-items:center;gap:10px;font:600 24px/32px Inter,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:-.01em;color:#fff}
+#splash .cs-mark{width:24px;height:24px;fill:currentColor}
+
+#splash .cs-log{position:absolute;left:74px;top:144px;width:min(640px,calc(100% - 148px))}
+#splash .cs-log p{margin:0 0 20px;font-size:16px;line-height:24px;letter-spacing:.06em;text-transform:uppercase;color:#E3E3E3;animation:cs-in .2s steps(4) both}
+#splash .cs-log time{margin-right:12px;color:#6B6B6B}
+@keyframes cs-in{from{opacity:0}to{opacity:1}}
+
+#splash .cs-note{position:absolute;left:85px;top:250px;width:556px;padding:44px 28px;border-left:1px solid rgba(255,255,255,.08);border-right:1px solid rgba(255,255,255,.08);color:#B3B3B3;font:14px/22px Inter,system-ui,-apple-system,"Segoe UI",sans-serif;opacity:0;animation:cs-note 2.4s ease 1.6s forwards}
+#splash .cs-note p{margin:0 0 20px}
+#splash .cs-note p:last-child{margin:0}
+@keyframes cs-note{to{opacity:.6}}
+
+#splash .cs-status{position:absolute;right:76px;bottom:16px;display:flex;align-items:center;gap:14px;font-size:16px;line-height:24px;letter-spacing:.08em;text-transform:uppercase;color:#fff}
+#splash .cs-sp{width:20px;height:20px;fill:currentColor;color:#B3B3B3;animation:cs-spin 1s linear infinite}
+#splash .cs-sp path:last-child{opacity:.35}
+#splash .cs-status.ready .cs-sp{display:none}
+@keyframes cs-spin{to{transform:rotate(360deg)}}
+
+/* Interactive grid: 100px cells anchored to the right edge */
+#splash .cs-grid{--cell:100px;position:absolute;right:0;top:-10px;display:flex;flex-direction:column;align-items:flex-end}
+#splash .cs-row{display:flex;justify-content:flex-end}
+#splash .cs-cell{position:relative;flex:none;width:var(--cell);height:var(--cell);border:1px solid #434343;margin:0 0 -1px -1px;overflow:hidden;cursor:crosshair;transition:background .15s}
+#splash .cs-cell:hover{background:rgba(138,5,255,.07)}
+#splash .cs-g{position:absolute;background:#8A05FF;pointer-events:none;transition:opacity .2s steps(3)}
+#splash .cs-g.out{opacity:0}
+#splash .cs-g b{position:absolute;display:block}
+#splash .cs-g b.l{background:#E7DBFF}
+#splash .cs-g b.p{background:#FF3DF5}
+
+@media (max-width:900px){
+  #splash .cs-grid{--cell:56px;opacity:.7}
+  #splash .cs-note{display:none}
+  #splash .cs-brand,#splash .cs-log{left:24px}
+  #splash .cs-status{right:24px}
+  #splash .cs-log{width:calc(100% - 48px)}
+}
+@media (max-width:560px){
+  #splash .cs-log p{font-size:13px;letter-spacing:.04em}
+  #splash .cs-status{font-size:13px}
+  #splash .cs-grid{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  #splash .cs-sp,#splash .cs-log p{animation:none}
+  #splash .cs-note{animation:none;opacity:.6}
+}
