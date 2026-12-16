@@ -216,9 +216,11 @@ async function tagDrivePage() {
 
   // List rows: selectable
   table.querySelectorAll("tbody tr").forEach(tr => {
+    if (tr.hasAttribute("data-pick")) return;
     const b = tr.querySelector("button[data-dl]");
     if (!b) return;
-    if (!tr.hasAttribute("data-pick")) { tr.setAttribute("data-pick", "1"); tr.setAttribute("data-id", b.dataset.dl); }
+    tr.setAttribute("data-pick", "1");
+    tr.setAttribute("data-id", b.dataset.dl);
   });
   tagFilesPage();
 
@@ -245,10 +247,14 @@ async function tagDrivePage() {
   watchThumbs(table);
 }
 
-// Runs after every change app.js makes to the page, and after its own changes. Each step checks what is
-// already there first, so it settles without looping.
-new MutationObserver(() => { tagDrivePage(); tagFilesPage(); }).observe(view, { childList: true, subtree: true });
-addEventListener("hashchange", () => setTimeout(() => { tagDrivePage(); tagFilesPage(); }, 0));
+// Runs after every change app.js makes to the page, and after its own changes. Opening a drive can make thousands
+// of changes in a row, so the work is batched: one pass per animation frame, not one per change. Each pass checks
+// what is already there first, so it settles without looping.
+let passQueued = false;
+function runPass() { passQueued = false; tagDrivePage(); tagFilesPage(); }
+function queuePass() { if (!passQueued) { passQueued = true; requestAnimationFrame(runPass); } }
+new MutationObserver(queuePass).observe(view, { childList: true, subtree: true });
+addEventListener("hashchange", () => setTimeout(queuePass, 0));
 
 // ---------- double-click and double-tap: play video and audio ----------
 // Runs first (capture phase). Other files keep their normal double-click (the preview window).
