@@ -21,3 +21,11 @@ tbody tr.go:active td{background:#1a1a1a;transition:background-color .05s}
 @keyframes ll-line{from{opacity:0}to{opacity:1}}
 @keyframes ll-blink{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#loadlog,#loadlog .ll-line,#loadlog .ll-line::after{animation:none;transition:none}}
+
+/* Drive page header: the Upload folder button sits in the same group as Upload files, with the group's gap only. */
+#b-updir{margin-left:0!important}
+
+/* List / Grid buttons: the purple fades in when one is chosen, and they press like the other buttons. */
+#modetoggle button{transition:background-color .3s ease,border-color .3s ease,color .3s ease,transform .12s ease}
+#modetoggle button:active{transform:scale(.96)}
+#modetoggle button.on{transition:background-color .3s ease,border-color .3s ease,color .3s ease}

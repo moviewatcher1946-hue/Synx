@@ -197,17 +197,15 @@ async function tagDrivePage() {
   if (!k) return;
   const table = view.querySelector("table.tall");
   if (!table) return;
-  const data = await overviewData().catch(() => null);
-  if (!data) return;
 
-  // The bar above the list (filled in by app.js when files are selected)
+  // The bar above the list (filled in by app.js when files are selected), and the List / Grid icons at the
+  // right of the title row. These do not need the file data, so they appear with the table, straight away.
   if (!document.getElementById("selbar")) {
     const bar = document.createElement("div");
     bar.id = "selbar";
     bar.className = "selbar-empty";
     table.parentNode.insertBefore(bar, table);
   }
-  // The List / Grid icons go at the right of the title row
   const head = view.querySelector(".head");
   if (head) {
     const t = modeToggle();
@@ -223,8 +221,11 @@ async function tagDrivePage() {
     tr.setAttribute("data-id", b.dataset.dl);
   });
   tagFilesPage();
+  watchThumbs(table);
 
-  // Grid: the same files as cards. The table is hidden while the grid shows.
+  // Thumbnails and the grid need the file data. Only these wait for it.
+  const data = await overviewData().catch(() => null);
+  if (!data || driveKey() !== k) return;
   let gw = document.getElementById("gridwrap");
   if (modeNow() === "grid") {
     const files = data.files.filter(f => (f.acc === k || f.parts?.some(p => p.acc === k)));
@@ -244,7 +245,6 @@ async function tagDrivePage() {
     if (gw) gw.hidden = true;
     table.style.display = "";
   }
-  watchThumbs(table);
 }
 
 // Runs after every change app.js makes to the page, and after its own changes. Opening a drive can make thousands
