@@ -131,13 +131,14 @@ async function openComic(f,title){
   if(!pages.length)return fallback(f,"No pages were found in this comic.");
   if(gen!==openGen)return;
   let i=0,seq=0;
-  show(title,`<div class="cbz"><div class="cbzbar"><button type="button" id="cbzPrev">‹ Previous</button><span id="cbzPos"></span><button type="button" id="cbzFs">Full screen</button><button type="button" id="cbzNext">Next ›</button></div><div class="cbzpage" id="cbzPage"><img class="pvimg" id="cbzImg" alt=""></div></div>`);
+  show(title,`<div class="cbz"><div class="cbzbar"><button type="button" id="cbzPrev">‹ Previous</button><span id="cbzPos"></span><span id="cbzLoaded" class="cbzload"></span><button type="button" id="cbzPages">Pages</button><button type="button" id="cbzFs">Full screen</button><button type="button" id="cbzNext">Next ›</button></div><div class="cbzjump"><label>Go to page <input type="number" id="cbzJump" min="1" max="${pages.length}" inputmode="numeric"></label></div><div class="cbzgrid" id="cbzGrid" hidden></div><div class="cbzpage" id="cbzPage"><img class="pvimg" id="cbzImg" alt=""></div></div>`);
   // Every page that has been read (or is being read) is kept, so turning to it again is instant.
-  const cache=new Map(),failed=new Set();
+  const cache=new Map(),failed=new Set(),ok=new Set();
+  const updateCount=()=>{const el=$("cbzLoaded");if(el&&gen===openGen)el.textContent=`${ok.size} / ${pages.length} loaded`};
   const get=n=>{
    if(n<0||n>=pages.length)return null;
    if(!cache.has(n)){
-    cache.set(n,pages[n].read().catch(err=>{cache.delete(n);failed.add(n);throw err}));
+    cache.set(n,pages[n].read().then(b=>{ok.add(n);updateCount();return b},err=>{cache.delete(n);failed.add(n);throw err}));
    }
    return cache.get(n);
   };
@@ -151,8 +152,7 @@ async function openComic(f,title){
    for(let n=0;n<pages.length;n++)if(!cache.has(n)&&!failed.has(n))return n;
    return -1;
   };
-  let active=0,done=0;
-  const updateCount=()=>{const el=$("cbzPos");if(el&&gen===openGen)el.dataset.ready=`${done}/${pages.length}`};
+  let active=0;
   // Keeps up to WORKERS page reads running at once. Called on open and after each page turn.
   const kick=()=>{
    if(gen!==openGen)return;
@@ -161,12 +161,43 @@ async function openComic(f,title){
     if(n<0)break;
     active++;
     get(n).catch(()=>{}).finally(()=>{
-     active--;done++;updateCount();
+     active--;
      if(gen===openGen)kick();
     });
    }
   };
   kick();
+  const grid=$("cbzGrid"),jump=$("cbzJump");
+  // The page picker: a thumbnail for every page. A thumbnail's picture is only read once it scrolls into view.
+  let built=false;
+  const thumbWatch=new IntersectionObserver(es=>{
+   for(const e of es){
+    if(!e.isIntersecting)continue;
+    const img=e.target;thumbWatch.unobserve(img);
+    const b=get(+img.dataset.n);
+    if(b)b.then(blob=>{if(gen===openGen&&blob)img.src=URL.createObjectURL(blob)}).catch(()=>{});
+   }
+  },{root:grid,rootMargin:"200px"});
+  const buildGrid=()=>{
+   if(built)return;built=true;
+   const frag=document.createDocumentFragment();
+   pages.forEach((p,n)=>{
+    const btn=document.createElement("button");
+    btn.type="button";btn.className="cbzthumb";btn.dataset.n=n;
+    btn.innerHTML=`<span class="cbzthumbimg"><img alt="" data-n="${n}"></span><span>${n+1}</span>`;
+    btn.onclick=()=>{i=n;grid.hidden=true;draw().catch(x=>say(x.message))};
+    frag.appendChild(btn);
+   });
+   grid.appendChild(frag);
+   grid.querySelectorAll("img").forEach(img=>thumbWatch.observe(img));
+  };
+  $("cbzPages").onclick=()=>{buildGrid();grid.hidden=!grid.hidden;if(!grid.hidden)grid.scrollTop=Math.max(0,i*0)};
+  jump.onchange=()=>{
+   const n=parseInt(jump.value,10)-1;
+   if(!(n>=0&&n<pages.length)){jump.value=i+1;return}
+   i=n;grid.hidden=true;draw().catch(x=>say(x.message));
+  };
+  updateCount();
   const draw=async()=>{
    const my=++seq,img=$("cbzImg");
    kick();
@@ -180,6 +211,7 @@ async function openComic(f,title){
    if(url)URL.revokeObjectURL(url);
    url=nextUrl;
    $("cbzPos").textContent=`${i+1} / ${pages.length}`;
+   jump.value=i+1;
    $("cbzPrev").disabled=i===0;$("cbzNext").disabled=i===pages.length-1;
   };
   const go=d=>{const n=i+d;if(n<0||n>=pages.length)return;i=n;draw().catch(x=>say(x.message))};

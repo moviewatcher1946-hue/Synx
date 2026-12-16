@@ -1,13 +1,29 @@
+/* New comic-reader parts (loaded-count, jump-to-page, page picker). These are new elements, so the desktop look of the
+   rest of the dashboard is unchanged. */
+.cbzload{font:12px/16px var(--mono);color:#b3b3b3;white-space:nowrap}
+.cbzjump{display:flex;align-items:center;justify-content:center;font-size:13px;color:#c7c7c7}
+.cbzjump input{width:88px;height:36px;margin-left:8px;padding:4px 8px;background:#272727;border:1px solid #4d4d4d;color:#f0f0f0;font:inherit;border-radius:0}
+.cbzgrid{max-height:52vh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;padding:6px 0}
+.cbzgrid[hidden]{display:none}
+.cbzthumb{display:flex;flex-direction:column;gap:6px;padding:6px;background:#141414;border:1px solid #4d4d4d;color:#c7c7c7;font:12px/16px var(--mono);cursor:pointer;border-radius:0}
+.cbzthumb:hover{border-color:#8a8a8a;background:#1c1c1c}
+.cbzthumbimg{display:grid;place-items:center;height:140px;background:#0d0d0d;overflow:hidden}
+.cbzthumbimg img{max-width:100%;max-height:100%;object-fit:contain}
+
 /* Phone layout for the dashboard. Every rule is inside the phone-width query, so the desktop is unchanged. */
 @media (max-width:900px){
-  html,body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
+  /* The page scrolls as a whole (no fixed-height inner box), so it moves and scrolls like a normal website. */
+  html,body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
+  .app{height:auto;min-height:100vh;min-height:100dvh;grid-template-rows:auto auto}
+  main{overflow:visible;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
   .top{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
   .side{top:calc(56px + env(safe-area-inset-top,0px));padding-bottom:env(safe-area-inset-bottom,0px);transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease}
   .side.open{box-shadow:8px 0 32px rgba(0,0,0,.5)}
   body.side-open::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:34;animation:m-fade .2s ease}
   @keyframes m-fade{from{opacity:0}to{opacity:1}}
-  main{padding:20px 16px calc(96px + env(safe-area-inset-bottom,0px))}
+  .wrap{max-width:none}
   h1{font-size:26px;line-height:30px}
+  h2{font-size:18px;line-height:24px;margin-bottom:12px}
   .head{flex-wrap:wrap;gap:12px;margin-bottom:24px}
   .btn,.nav,.cell,.seg button,.tab,.sxbtn{min-height:44px}
   .seg{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
@@ -17,8 +33,14 @@
   tbody tr[data-id]:active td,tbody tr.go:active td{background:#1a1a1a}
   .banner .l{padding:24px 18px}
   .drop{padding:16px}
+  .find{margin-bottom:16px}
   #modetoggle button{width:44px;height:44px}
   #loadlog{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:auto;max-width:none}
   .tray{left:12px;right:12px;width:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px))}
   .dlgbox{width:100%}
+  /* Comic reader on a phone: wrapping toolbar, three thumbnails across, bigger tap targets. */
+  .cbzbar{flex-wrap:wrap;justify-content:center;gap:6px}
+  .cbzbar button{min-height:44px}
+  .cbzgrid{grid-template-columns:repeat(3,minmax(0,1fr));max-height:58vh}
+  .cbzthumbimg{height:120px}
 }
