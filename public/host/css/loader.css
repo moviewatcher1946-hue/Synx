@@ -1,0 +1,20 @@
+/* The loading panel: a calm card in the corner. Square corners, like the rest of the dashboard. */
+#loadlog{position:fixed;right:20px;bottom:20px;z-index:45;width:360px;max-width:calc(100vw - 40px);padding:0;background:#101014;border:1px solid #2a2a33;box-shadow:0 12px 32px rgba(0,0,0,.5);font:13px/20px "DM Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:#c7c7d1;pointer-events:none;animation:ll-in .4s cubic-bezier(.2,.8,.2,1) both;transition:opacity .6s ease,transform .6s ease}
+#loadlog.out{opacity:0;transform:translateY(6px)}
+#loadlog[hidden]{display:none}
+#loadlog .ll-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #2a2a33;color:#e3e3e3;font:13px/18px "Inter",system-ui,sans-serif}
+#loadlog .ll-dot{width:8px;height:8px;background:#8b5cf6;flex:none;animation:ll-pulse 1.6s ease-in-out infinite}
+#loadlog .ll-title{flex:1}
+#loadlog .ll-key{font:12px/18px "DM Mono",ui-monospace,Menlo,Consolas,monospace;color:#6b6b78}
+#loadlog .ll-head.done .ll-dot{background:#b8ffd7;animation:none}
+#loadlog .ll-head.done .ll-title{color:#b8ffd7}
+#loadlog .ll-body{padding:10px 14px;max-height:140px;overflow:hidden}
+#loadlog .ll-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translateY(3px);animation:ll-line .5s ease forwards}
+#loadlog .ll-t{color:#5d5d6a;margin-right:10px}
+#loadlog .ll-line.done{color:#b8ffd7}
+#loadlog .ll-bar{height:2px;background:#22222a}
+#loadlog .ll-bar i{display:block;height:100%;width:0;background:#8b5cf6;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+@keyframes ll-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes ll-line{to{opacity:1;transform:none}}
+@keyframes ll-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){#loadlog,#loadlog .ll-line,#loadlog .ll-dot,#loadlog .ll-bar i{animation:none;transition:none}#loadlog .ll-line{opacity:1;transform:none}}

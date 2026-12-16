@@ -1,0 +1,24 @@
+/* Phone layout for the dashboard. Every rule is inside the phone-width query, so the desktop is unchanged. */
+@media (max-width:900px){
+  html,body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
+  .top{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
+  .side{top:calc(56px + env(safe-area-inset-top,0px));padding-bottom:env(safe-area-inset-bottom,0px);transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease}
+  .side.open{box-shadow:8px 0 32px rgba(0,0,0,.5)}
+  body.side-open::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:34;animation:m-fade .2s ease}
+  @keyframes m-fade{from{opacity:0}to{opacity:1}}
+  main{padding:20px 16px calc(96px + env(safe-area-inset-bottom,0px))}
+  h1{font-size:26px;line-height:30px}
+  .head{flex-wrap:wrap;gap:12px;margin-bottom:24px}
+  .btn,.nav,.cell,.seg button,.tab,.sxbtn{min-height:44px}
+  .seg{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+  .seg::-webkit-scrollbar{display:none}
+  .seg button{flex:none}
+  table.tall{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  tbody tr[data-id]:active td,tbody tr.go:active td{background:#1a1a1a}
+  .banner .l{padding:24px 18px}
+  .drop{padding:16px}
+  #modetoggle button{width:44px;height:44px}
+  #loadlog{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:auto;max-width:none}
+  .tray{left:12px;right:12px;width:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  .dlgbox{width:100%}
+}
