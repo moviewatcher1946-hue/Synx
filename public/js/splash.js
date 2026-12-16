@@ -76,6 +76,9 @@
   var faded = false;
   var minDone = false;
   var loaded = document.readyState === 'complete';
+  // The full intro (with its minimum time) runs only on the overview page. Any other page shows the splash
+  // only until its files are on screen, so a file list never appears half-loaded.
+  var onOverview = location.hash === '' || location.hash === '#' || location.hash === '#/';
 
   function pad(n) { return String(n).padStart(2, '0'); }
   function stamp() {
@@ -248,7 +251,14 @@
     setTimeout(function () { splash.remove(); }, 450);
   }
 
+  // True once the file views have drawn something real (app.js shows "Loading…" until its data arrives).
+  function viewReady() {
+    var v = document.getElementById('view');
+    return !!v && v.children.length > 0 && !/Loading/.test(v.textContent);
+  }
+
   function maybeFade() {
+    if (!onOverview) { if (viewReady()) fade(); return; }
     if (minDone && loaded) fade();
   }
 
@@ -262,5 +272,10 @@
   setTimeout(showBanner, BANNER_AT);
   setTimeout(function () { minDone = true; maybeFade(); }, MIN_MS);
   if (!loaded) window.addEventListener('load', function () { loaded = true; maybeFade(); });
+  if (!onOverview) {
+    var view = document.getElementById('view');
+    if (view) new MutationObserver(maybeFade).observe(view, { childList: true, subtree: true });
+    maybeFade();
+  }
   setTimeout(fade, MAX_MS);
 })();
