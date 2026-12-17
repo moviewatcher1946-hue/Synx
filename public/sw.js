@@ -1,13 +1,21 @@
 // Plays pooled files. Each request for /media/<id> is answered by fetching the matching byte
 // ranges of the Drive parts and streaming them in order. Bytes go Google -> browser; this
 // service worker runs in the browser and Render only issues short-lived access tokens.
+//
+// It also keeps the app itself (pages, scripts and styles) so the dashboard opens with no signal.
+// Pages and code are fetched fresh whenever there is a connection; the saved copy is used only when there is not.
 importScripts("/sw-core.js");
 
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const tokens = new Map();
+const SHELL = "synx-shell-v1";
+const SHELL_PATHS = /^\/(host\/|css\/|js\/|sw-core\.js$|sw\.js$|$)/;
 
 self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", e => e.waitUntil(Promise.all([
+  self.clients.claim(),
+  caches.keys().then(keys => Promise.all(keys.filter(k => k !== SHELL).map(k => caches.delete(k)))),
+])));
 
 async function accessToken(acc, force = false) {
   const c = tokens.get(acc);
@@ -84,9 +92,26 @@ async function serve(req, url) {
   return new Response(body, { status: want ? 206 : 200, headers });
 }
 
+// Pages and code: fresh from the network when online, the saved copy when not.
+async function appFile(req) {
+  const cache = await caches.open(SHELL);
+  try {
+    const res = await fetch(req);
+    if (res.ok && res.type === "basic") cache.put(req, res.clone());
+    return res;
+  } catch {
+    const hit = (await cache.match(req)) || (req.mode === "navigate" ? (await cache.match("/host/index.html")) || (await cache.match("/")) : null);
+    return hit || new Response("You are offline, and this page was not saved on this device yet.", { status: 503 });
+  }
+}
+
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
-  if (url.origin !== self.location.origin || !url.pathname.startsWith("/media/")) return;
-  e.respondWith(serve(e.request, url).catch(err =>
-    new Response(err.message || "Playback failed", { status: err.status || 502 })));
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/media/")) {
+    e.respondWith(serve(e.request, url).catch(err =>
+      new Response(err.message || "Playback failed", { status: err.status || 502 })));
+    return;
+  }
+  if (e.request.method === "GET" && SHELL_PATHS.test(url.pathname)) e.respondWith(appFile(e.request));
 });
