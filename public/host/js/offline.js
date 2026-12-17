@@ -1,8 +1,8 @@
 // Keep files offline on this device.
 // Each saved file is encrypted with a key that is created on this device and cannot be exported, so a saved copy can
 // only be read by this browser on this device. Nothing here is sent to any server or other app.
-import { fetchBlob } from "./drive.js";
-import { api } from "./api.js";
+import { fetchBlob } from "../../js/drive.js";
+import { api } from "../../js/api.js";
 
 const DB = "synx-offline";
 const MIME = {
@@ -50,12 +50,11 @@ function key() {
 }
 
 async function keep(file) {
-  const mime = mimeOf(file);
-  const blob = await fetchBlob(file, mime);
+  const blob = await fetchBlob(file, mimeOf(file));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await key(), await blob.arrayBuffer());
   await tx("files", "readwrite", s => s.put({
-    iv, data, mime, name: file.name, ext: file.ext || "", bytes: blob.size, acc: file.acc, savedAt: Date.now(),
+    iv, data, mime: mimeOf(file), name: file.name, ext: file.ext || "", bytes: blob.size, acc: file.acc, savedAt: Date.now(),
   }, String(file.id)));
 }
 
@@ -66,26 +65,19 @@ async function openSaved(id) {
   return { blob: new Blob([plain], { type: rec.mime }), rec };
 }
 
-async function listSaved() {
-  const rows = await tx("files", "readonly", s => s.getAll());
-  return rows.map(({ data, iv, ...meta }, i) => ({ ...meta, id: rowIds[i] })).sort((a, b) => b.savedAt - a.savedAt);
-}
-// Keys of the store, read in the same order as the rows above.
-let rowIds = [];
-async function savedIds() {
+// Keys and metadata of every saved file, newest first. The encrypted bytes are not read here.
+async function listWithIds() {
   const d = await db();
-  return new Promise((res, rej) => {
+  const ids = await new Promise((res, rej) => {
     const req = d.transaction("files", "readonly").objectStore("files").getAllKeys();
     req.onsuccess = () => res(req.result.map(String));
     req.onerror = () => rej(req.error);
   });
-}
-async function listWithIds() {
-  const d = await db();
-  const ids = await savedIds();
   const rows = await tx("files", "readonly", s => s.getAll());
-  return rows.map((r, i) => ({ id: ids[i], name: r.name, ext: r.ext, mime: r.mime, bytes: r.bytes, savedAt: r.savedAt })).sort((a, b) => b.savedAt - a.savedAt);
+  return rows.map((r, i) => ({ id: ids[i], name: r.name, ext: r.ext, mime: r.mime, bytes: r.bytes, savedAt: r.savedAt }))
+    .sort((a, b) => b.savedAt - a.savedAt);
 }
+async function savedIds() { return (await listWithIds()).map(r => r.id); }
 
 async function removeSaved(id) { await tx("files", "readwrite", s => s.delete(String(id))); }
 async function wipeAll() {
@@ -105,12 +97,10 @@ async function usage() {
 
 // ---------- the Offline page ----------
 const view = () => document.getElementById("view");
-const tray = () => document.getElementById("tray");
 function status(text) {
-  const t = tray();
-  t.hidden = false;
-  t.textContent = text;
-  if (!text) t.hidden = true;
+  const t = document.getElementById("tray");
+  t.hidden = !text;
+  t.textContent = text || "";
 }
 
 async function showLibrary() {
@@ -146,21 +136,23 @@ async function showSaved(id) {
     document.getElementById("pvTitle").textContent = rec.name + (rec.ext ? "." + rec.ext : "");
     document.getElementById("pvBody").innerHTML = html;
     document.getElementById("pvm").hidden = false;
-    const close = () => { URL.revokeObjectURL(url); document.getElementById("pvClose").removeEventListener("click", close); };
-    document.getElementById("pvClose").addEventListener("click", close);
+    const closeBtn = document.getElementById("pvClose");
+    const close = () => { URL.revokeObjectURL(url); closeBtn.removeEventListener("click", close); };
+    closeBtn.addEventListener("click", close);
   } catch (e) { status(e.message); }
 }
 
 // Clicks on the Offline page.
 document.addEventListener("click", async e => {
-  const row = e.target.closest?.("#offRows tr[data-id]");
   if (e.target.closest?.("#offWipe")) {
     if (!confirm("Delete every file saved on this device? This cannot be undone.")) return;
-    await wipeAll().catch(err => status(err.message));
+    try { await wipeAll(); } catch (err) { return status(err.message); }
     status("");
-    document.getElementById("offRows") && (view().innerHTML = "", await showLibrary());
+    view().innerHTML = "";
+    showLibrary();
     return;
   }
+  const row = e.target.closest?.("#offRows tr[data-id]");
   if (!row) return;
   if (e.target.closest("[data-rm]")) {
     await removeSaved(row.dataset.id).catch(err => status(err.message));
