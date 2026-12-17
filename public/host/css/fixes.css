@@ -46,50 +46,53 @@ tbody tr.go:active td{background:#1a1a1a;transition:background-color .05s}
 #view > *{animation:view-in .2s ease both}
 @keyframes view-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 
-/* Desktop motion, in the style of Render: sections and rows rise in, controls respond to the pointer, panels
-   slide and fade. Only transitions and animations are added, so the layout and colours are unchanged. Phones are
-   excluded here; they have their own motion in mobile.css. */
+/* Desktop motion, matched to Render's values (read from render.com): entrances are a fade plus an 8px rise with the
+   ease cubic-bezier(0.16, 1, 0.3, 1); buttons change opacity over 0.15s and press to 96%; links change colour over
+   0.2s; tooltips and menus move about 2px. Only transitions and animations are added, so the layout and colours are
+   unchanged. Phones are excluded here; they have their own motion in mobile.css. */
 @media (min-width:901px) and (prefers-reduced-motion:no-preference){
-  @keyframes d-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-  @keyframes d-pop{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:none}}
-  @keyframes d-slide{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
-  @keyframes d-fade{from{opacity:0}to{opacity:1}}
+  :root{--r-ease:cubic-bezier(0.16,1,0.3,1);--r-std:cubic-bezier(0.4,0,0.2,1)}
+  @keyframes fade-up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes tip-in{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:translateY(0)}}
   @keyframes d-bar{from{box-shadow:0 0 0 rgba(0,0,0,0)}to{box-shadow:0 6px 18px rgba(0,0,0,.4)}}
 
-  /* Sections of the page rise in one after another. */
-  main .wrap>*{animation:d-rise .4s cubic-bezier(.2,.8,.2,1) both}
-  main .wrap>*:nth-child(2){animation-delay:.03s}
-  main .wrap>*:nth-child(3){animation-delay:.06s}
-  main .wrap>*:nth-child(4){animation-delay:.09s}
-  main .wrap>*:nth-child(5){animation-delay:.12s}
-  main .wrap>*:nth-child(n+6){animation-delay:.15s}
+  /* Sections of the page fade up in one after another. */
+  main .wrap>*{animation:fade-up .6s var(--r-ease) both}
+  main .wrap>*:nth-child(2){animation-delay:.04s}
+  main .wrap>*:nth-child(3){animation-delay:.08s}
+  main .wrap>*:nth-child(4){animation-delay:.12s}
+  main .wrap>*:nth-child(5){animation-delay:.16s}
+  main .wrap>*:nth-child(n+6){animation-delay:.2s}
 
-  /* Rows and cards fall in a few at a time. */
-  main tbody tr{animation:d-rise .3s cubic-bezier(.2,.8,.2,1) both}
+  /* Rows and cards fade up a few at a time. */
+  main tbody tr{animation:fade-up .4s var(--r-ease) both}
   main tbody tr:nth-child(2){animation-delay:.02s}
   main tbody tr:nth-child(3){animation-delay:.04s}
   main tbody tr:nth-child(4){animation-delay:.06s}
   main tbody tr:nth-child(5){animation-delay:.08s}
   main tbody tr:nth-child(6){animation-delay:.1s}
   main tbody tr:nth-child(n+7){animation-delay:.12s}
-  .gcard{animation:d-pop .3s cubic-bezier(.2,.8,.2,1) both}
-  .banner,.drop,.note,.find,.empty,.bulk{animation:d-pop .35s cubic-bezier(.2,.8,.2,1) both}
+  .gcard{animation:fade-up .4s var(--r-ease) both}
+  .banner,.drop,.note,.find,.empty,.bulk{animation:fadeIn .4s ease both}
 
-  /* Hover and press: rows and controls change colour and give way under the pointer. */
-  tbody tr{transition:background-color .15s ease}
-  tbody tr:hover td{background-color:#161616}
+  /* Buttons: opacity changes on hover (Render's button transition), colour and press on the rest. */
   .btn,.nav,.cell,.sxbtn,.sxicon,.sxws,.seg button,.tab,.dots,.pop button,.ctx button,.gcard,.link,.res a{
-    transition:background-color .2s ease,color .2s ease,border-color .2s ease,transform .14s cubic-bezier(.2,.8,.2,1)}
+    transition:opacity .15s var(--r-std),background-color .2s var(--r-std),color .2s ease-out,border-color .2s var(--r-std),transform .15s var(--r-std)}
+  .btn:hover:not(:disabled){opacity:.85}
   .btn:active:not(:disabled),.nav:active,.cell:active,.sxbtn:active,.sxicon:active,.sxws:active,.seg button:active,
-  .tab:active,.dots:active,.pop button:active,.ctx button:active,.gcard:active,.link:active,.res a:active{transform:scale(.97)}
+  .tab:active,.dots:active,.pop button:active,.ctx button:active,.gcard:active,.link:active,.res a:active{transform:scale(.96)}
+  a{transition:color .2s ease-out}
+  tbody tr{transition:background-color .2s var(--r-std)}
+  tbody tr:hover td{background-color:#161616}
 
-  /* The active tab or filter pops in when chosen. */
-  .seg button.on{animation:d-pop .25s cubic-bezier(.2,.8,.2,1) both}
+  /* The active tab or filter fades in when chosen. */
+  .seg button.on{animation:fadeIn .25s ease both}
 
-  /* Menus and sheets: menus drop in, the preview sheet slides up, and the selection bar rises from the bottom. */
-  .pop:not([hidden]){animation:d-pop .18s cubic-bezier(.2,.8,.2,1) both;transform-origin:top right}
-  .pv:not([hidden]) .pvbox{animation:d-slide .3s cubic-bezier(.2,.8,.2,1) both}
-  #selbar:not(.selbar-empty){animation:d-slide .25s cubic-bezier(.2,.8,.2,1) both}
+  /* Menus and tooltips move about 2px, like Render's. The preview sheet fades up; the selection bar fades up from below. */
+  .pop:not([hidden]){animation:tip-in .2s var(--r-std) both}
+  .pv:not([hidden]) .pvbox{animation:fade-up .4s var(--r-ease) both}
+  #selbar:not(.selbar-empty){animation:fade-up .3s var(--r-ease) both}
   .pv{transition:background-color .3s ease}
 
   /* The top bar gains a shadow as the page scrolls under it, where the browser supports scroll-linked animation. */
@@ -98,5 +101,5 @@ tbody tr.go:active td{background:#1a1a1a;transition:background-color .05s}
   }
 
   /* Switching pages fades the content in. */
-  #view{animation:d-fade .25s ease both}
+  #view{animation:fadeIn .3s ease both}
 }
