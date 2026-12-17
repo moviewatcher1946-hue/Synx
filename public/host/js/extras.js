@@ -1,4 +1,4 @@
-// Synx host dashboard extras: offline Cache (never more than 100 MB), Recently opened / Recently added, a phone tab bar.
+// Synx host dashboard extras: offline Cache (no Synx-side limit), Recently opened / Recently added, a phone tab bar.
 // app.js is NOT edited. This file watches the page instead:
 //  - it reads the overview data as app.js loads it (it wraps api.overview, so there is no extra network call),
 //  - it adds buttons to what app.js draws into #view and #side, and puts them back after every redraw.
@@ -20,7 +20,8 @@ const P = {
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
 };
 
-const MB = 1024 * 1024, CAP = 100 * MB; // hard limit for everything in the offline cache
+// No limit is set by Synx. The browser still caps how much it stores for this site, and a copy that does not fit is refused.
+const MB = 1024 * 1024, CAP = Infinity;
 const CACHE_NAME = "synx-offline-v1", IDX_KEY = "synx.cache.index", OPEN_KEY = "synx.recent.opened";
 const PLAYABLE = /^(mp4|mov|mkv|avi|webm|m4v|wmv|flv|mpg|mpeg|3gp|mp3|wav|m4a|flac|ogg|aac|wma|opus)$/i;
 const MIME = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", txt: "text/plain", md: "text/plain", json: "application/json", csv: "text/csv", mp4: "video/mp4", mov: "video/quicktime", mp3: "audio/mpeg", wav: "audio/wav", zip: "application/zip" };
@@ -69,7 +70,7 @@ function say(msg, bad, sticky) {
 
 // ---------- offline cache ----------
 // Copies live in the browser's Cache Storage; the list (name, size, time) is in localStorage. Classic Synx uses the same
-// cache and list, so both pages share one 100 MB budget. A file that does not fit is refused before it is downloaded.
+// cache and list, so both pages share one cache.
 let index = read(IDX_KEY, {});
 const used = () => Object.values(index).reduce((s, e) => s + (+e.b || 0), 0);
 const isCached = id => !!index[String(id)];
@@ -94,21 +95,21 @@ async function cacheOne(f) {
   const id = String(f.id);
   if (busy.has(id)) return { err: "Already caching that file." };
   if (!("caches" in window)) return { err: "This browser can't keep an offline cache.", fatal: true };
-  const size = sizeOf(f), left = CAP - used();
+  const size = sizeOf(f);
   if (!Number.isFinite(size)) return { err: `The size of ${nameOf(f)} is not known yet. Refresh and try again.` };
-  if (size > left) return { err: `Not enough cache space for ${nameOf(f)}: ${fmt(size)} needed, ${fmt(Math.max(0, left))} free of 100 MB. Remove something from Offline cache first.`, full: true };
   busy.add(id); schedule();
   try {
     const type = MIME[String(f.ext || "").toLowerCase()] || "application/octet-stream";
     const blob = await fetchBlob(f, type);
-    if (blob.size > CAP - used()) throw new Error(`${nameOf(f)} no longer fits in the 100 MB cache.`);
     const c = await caches.open(CACHE_NAME);
     await c.put(urlOf(id), new Response(blob, { headers: { "Content-Type": type, "Content-Length": String(blob.size) } }));
     index[id] = { n: nameOf(f), b: blob.size, t: Date.now(), x: f.ext, a: f.acc };
     if (!persist()) { delete index[id]; await c.delete(urlOf(id)); throw new Error("Could not save the cache list on this device."); }
     return { ok: true, size: blob.size };
   } catch (e) {
-    return { err: e?.message || `Could not cache ${nameOf(f)}.` };
+    // The browser refuses when its own storage for this site is full. Say so plainly.
+    const full = /quota|storage|space/i.test(String(e?.name || "") + String(e?.message || ""));
+    return { err: full ? `This browser has no room left for ${nameOf(f)}. Remove something from Offline cache first.` : (e?.message || `Could not cache ${nameOf(f)}.`), full };
   } finally {
     busy.delete(id); refreshUI();
   }
@@ -142,7 +143,7 @@ async function saveCopy(id) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (err) { say(err?.message || "Could not open the cached copy.", true); }
 }
-// Makes the list match what is really stored, and drops anything that is not on the list, so the 100 MB cap always holds.
+// Makes the list match what is really stored, and drops anything that is not on the list.
 async function prune() {
   if (!("caches" in window)) return;
   try {
@@ -228,7 +229,7 @@ function paintSel() {
   const files = selectedFiles(), all = files.length > 0 && files.every(f => isCached(f.id));
   b.textContent = busy.size ? "Caching…" : all ? "Uncache" : "Cache";
   b.disabled = busy.size > 0;
-  b.title = all ? "Remove the offline copies" : "Keep an offline copy on this device (100 MB total)";
+  b.title = all ? "Remove the offline copies" : "Keep an offline copy on this device";
 }
 // Long-press or right-click menu on a file: add "Cache offline" after Download.
 new MutationObserver(ms => {
@@ -292,7 +293,7 @@ function paintSide() {
     const anchor = $("#s-fold") || $("#s-up"); if (!anchor) return;
     anchor.insertAdjacentHTML("afterend", `<button class="nav" id="x-cache" type="button">${ic(P.dl)}<span>Offline cache</span><em id="x-use"></em></button>`);
   }
-  const u = $("#x-use"); if (u) u.textContent = `${fmt(used())} / 100 MB`;
+  const u = $("#x-use"); if (u) u.textContent = `${fmt(used())} cached`;
 }
 
 // ---------- phone tab bar ----------
@@ -323,9 +324,9 @@ function paintTabs() {
 let panel = null;
 function renderPanel() {
   if (!panel) return;
-  const u = used(), pct = Math.min(100, u / CAP * 100), ids = Object.keys(index).sort((a, b) => index[b].t - index[a].t);
-  const bar = panel.querySelector(".cxbar"); bar.style.setProperty("--p", pct + "%"); bar.classList.toggle("hot", pct >= 85);
-  panel.querySelector(".cxtxt").innerHTML = `<span>${esc(fmt(u))} used</span><span>${esc(fmt(Math.max(0, CAP - u)))} free of 100 MB</span>`;
+  const u = used(), ids = Object.keys(index).sort((a, b) => index[b].t - index[a].t);
+  const bar = panel.querySelector(".cxbar"); bar.hidden = true; // there is no fixed size to show a bar against
+  panel.querySelector(".cxtxt").innerHTML = `<span>${esc(fmt(u))} used</span><span>No limit set by Synx</span>`;
   panel.querySelector(".cxlist").innerHTML = ids.length
     ? ids.map(id => {
         const e = index[id];
