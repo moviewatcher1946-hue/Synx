@@ -10,34 +10,72 @@
 .cbzthumbimg{display:grid;place-items:center;height:140px;background:#0d0d0d;overflow:hidden}
 .cbzthumbimg img{max-width:100%;max-height:100%;object-fit:contain}
 
-/* Phone layout for the dashboard. Every rule is inside the phone-width query, so the desktop is unchanged. */
+/* Phone layout: the same dashboard as the desktop (same colours, same pages, same menus), laid out for a narrow screen.
+   Every rule is inside the phone-width query, so the desktop is unchanged. */
 @media (max-width:900px){
-  /* The page scrolls as a whole (no fixed-height inner box), so it moves and scrolls like a normal website. */
-  html,body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
-  .app{height:auto;min-height:100vh;min-height:100dvh;grid-template-rows:auto auto}
-  main{overflow:visible;padding:18px 16px calc(96px + env(safe-area-inset-bottom,0px))}
-  .top{position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
-  .side{top:calc(56px + env(safe-area-inset-top,0px));padding-bottom:env(safe-area-inset-bottom,0px);transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease}
-  .side.open{box-shadow:8px 0 32px rgba(0,0,0,.5)}
+  /* One normal page that scrolls up and down. The desktop's two-column grid is switched off here: its top bar spans two
+     columns, which on a phone made an invisible extra column and let the page slide sideways. */
+  html,body{height:auto;min-height:100%;overflow-x:clip;overflow-y:auto;-webkit-tap-highlight-color:transparent;overscroll-behavior-x:none;touch-action:pan-y;-webkit-text-size-adjust:100%}
+  .app,.app.collapsed{display:block;height:auto;min-height:100vh;min-height:100dvh;overflow-x:clip}
+  main{display:block;overflow:visible;padding:20px 16px calc(96px + env(safe-area-inset-bottom,0px));min-width:0}
+  .wrap{max-width:none;width:100%}
+
+  /* Top bar: same bar as the desktop, kept on screen while scrolling. The workspace name takes the spare room. */
+  .top{position:sticky;top:0;z-index:30;height:calc(56px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
+  .logo{width:52px}
+  .ws{flex:1;min-width:0;width:auto;padding:4px 10px}
+  .burger{display:flex;width:48px;justify-content:center;padding:0;border-left:var(--b)}
+  .spacer{display:none}
+  .cell{padding:6px 14px}
+  .srch{margin:0;height:auto;padding:6px 14px;border-left:var(--b)}
+  .avc{padding:6px 14px}
+  .menuwrap .cell{border-left:var(--b)}
+  .pop{position:fixed;right:8px;left:8px;top:calc(60px + env(safe-area-inset-top,0px));min-width:0}
+  .pop button{height:44px}
+
+  /* The menu: the desktop sidebar as a drawer, with the same sections, at full size (no collapsed icon-only state). */
+  .side{position:fixed;left:0;top:calc(56px + env(safe-area-inset-top,0px));bottom:0;width:min(86vw,320px);z-index:35;padding-bottom:env(safe-area-inset-bottom,0px);transform:translateX(-100%);transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease;-webkit-overflow-scrolling:touch}
+  .side.open{transform:none;box-shadow:8px 0 32px rgba(0,0,0,.5)}
+  .collapsed .side h6,.collapsed .promo,.collapsed .back{display:block}
+  .collapsed .sname .t{display:inline}
+  .collapsed .nav{font-size:16px;gap:12px;justify-content:flex-start;margin:0 12px;width:calc(100% - 24px)}
+  .nav{height:48px}
   body.side-open::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:34;animation:m-fade .2s ease}
   @keyframes m-fade{from{opacity:0}to{opacity:1}}
-  .wrap{max-width:none}
-  h1{font-size:26px;line-height:30px}
+
+  /* Headings and the action buttons under them. */
+  h1{font-size:26px;line-height:32px}
   h2{font-size:18px;line-height:24px;margin-bottom:12px}
-  .head{flex-wrap:wrap;gap:12px;margin-bottom:24px}
-  .btn,.nav,.cell,.seg button,.tab,.sxbtn{min-height:44px}
-  .seg{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+  .head{flex-direction:column;align-items:stretch;gap:16px;margin-bottom:28px}
+  .head .btn{flex:1 1 calc(50% - 6px);justify-content:center}
+  .banner{margin-bottom:28px}
+  .hline{margin:24px -16px}
+  .btn,.nav,.cell,.seg button,.tab,.sxbtn,.dots{min-height:44px}
+  .btn.sm{min-height:40px}
+  .find{height:48px;margin-bottom:16px}
+  .seg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
   .seg::-webkit-scrollbar{display:none}
-  .seg button{flex:none}
-  table.tall{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
-  tbody tr[data-id]:active td,tbody tr.go:active td{background:#1a1a1a}
-  .banner .l{padding:24px 18px}
+  .seg button{flex:none;height:44px;padding:8px 14px}
+
+  /* Tables keep every desktop column. They scroll sideways inside their own box, with the first column pinned, so
+     the page itself never moves sideways. */
+  main table{display:block;width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  main table th,main table td{padding-left:12px;padding-right:12px;white-space:nowrap}
+  main table th:first-child,main table td:first-child{position:sticky;left:0;z-index:1;background:var(--bg);padding-left:12px;max-width:62vw}
+  main tbody tr:hover td:first-child{background:#141414}
+  .nm{min-width:0}
+  .nm .t,.nm .ln{overflow:hidden;text-overflow:ellipsis;max-width:48vw}
+  table.tall td{height:64px}
   .drop{padding:16px}
-  .find{margin-bottom:16px}
-  #modetoggle button{width:44px;height:44px}
+
+  /* Panels that float on the desktop sit at the bottom edge of a phone. */
   #loadlog{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:auto;max-width:none}
   .tray{left:12px;right:12px;width:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+  #modetoggle button{width:44px;height:44px}
+  .pv{padding:0}
+  .pvbox{width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none}
   .dlgbox{width:100%}
+
   /* Comic reader on a phone: wrapping toolbar, three thumbnails across, bigger tap targets. */
   .cbzbar{flex-wrap:wrap;justify-content:center;gap:6px}
   .cbzbar button{min-height:44px}
