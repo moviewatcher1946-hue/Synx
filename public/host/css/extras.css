@@ -1,0 +1,140 @@
+/* Synx host dashboard extras: phone layout, Recently opened/added, offline Cache, tab bar.
+   Loaded after the other host stylesheets. Colours come from host.css (--bg, --side, --card, --line, --purple, --link,
+   --ok, --bad, --danger, --chip). Square corners, .8px hairlines. The Render-style press and fade motion already in
+   fixes.css is reused, not repeated. */
+@keyframes xr-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes xr-fade{from{opacity:0}to{opacity:1}}
+@keyframes xr-sheet{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes xr-spin{to{transform:rotate(360deg)}}
+@keyframes xr-pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+@keyframes xr-toast{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* ---------- Recently opened / Recently added (Overview) ---------- */
+.rs{display:flex;flex-direction:column;gap:28px;margin:0 0 48px}
+.rs h2{margin:0}
+.rs-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:12px}
+.rs-h span{font:12px var(--mono);color:var(--muted)}
+.rs-strip{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0 4px}
+.rs-strip::-webkit-scrollbar{display:none}
+.rc{position:relative;flex:0 0 232px;scroll-snap-align:start;display:flex;flex-direction:column;gap:12px;min-height:116px;padding:14px;background:var(--card);border:var(--b);color:var(--text);text-align:left;cursor:pointer;overflow:hidden;transition:border-color .15s,background .15s,transform .12s}
+.rs-anim .rc{animation:xr-rise .45s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*45ms)}
+.rc::before{content:"";position:absolute;left:0;top:0;width:100%;height:2px;background:var(--link);transform:scaleX(0);transform-origin:left;transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+@media (hover:hover){.rc:hover{border-color:#8a8a8a;background:#1a1a1a}.rc:hover::before{transform:scaleX(1)}}
+.rc:active{transform:scale(.985)}
+.rc-ic{display:inline-grid;place-items:center;min-width:32px;height:32px;padding:0 6px;background:var(--purple);color:var(--accent);font:500 11px var(--mono);letter-spacing:.02em;align-self:flex-start}
+.rc-t{display:flex;flex-direction:column;min-width:0}
+.rc-t b{display:block;font-size:15px;line-height:20px;font-weight:500;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-t>span{font-size:13px;line-height:18px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc-m{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:auto;font:12px/16px var(--mono);color:var(--muted)}
+.rc-ok,.xtag{font-style:normal;color:var(--ok)}
+.xtag{display:inline-block;margin-left:2px;padding:0 4px;font:500 10px/16px var(--mono);letter-spacing:.04em;text-transform:uppercase;border:.8px solid rgba(184,255,215,.4);vertical-align:1px;animation:xr-pop .35s cubic-bezier(.2,.7,.2,1) both}
+
+/* ---------- Offline cache: sidebar entry, selection-bar button, menu item ---------- */
+.nav em{margin-left:auto;font:12px var(--mono);font-style:normal;color:var(--muted);white-space:nowrap}
+#selbar [data-xsel]{transition:background .15s,color .15s,border-color .15s}
+.ctx [data-xctx]{color:var(--ok)}
+
+/* ---------- Cache panel ---------- */
+.cxp{position:fixed;inset:0;z-index:2147483002;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.65);animation:xr-fade .2s ease both}
+.cxbox{width:min(560px,100%);max-height:86vh;display:flex;flex-direction:column;background:var(--bg);border:var(--b);animation:xr-sheet .3s cubic-bezier(.2,.7,.2,1) both}
+.cxh{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:var(--b)}
+.cxh h3{margin:0;font:600 16px/24px var(--head);color:#fff}
+.cxmeter{padding:16px;border-bottom:var(--b)}
+.cxbar{height:6px;background:var(--chip);overflow:hidden}
+.cxbar i{display:block;height:100%;width:var(--p,0%);background:var(--link);transition:width .5s cubic-bezier(.2,.7,.2,1),background .2s}
+.cxbar.hot i{background:var(--danger)}
+.cxtxt{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:13px;color:var(--muted)}
+.cxlist{flex:1;min-height:0;overflow:auto}
+.cxi{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:var(--b);animation:xr-rise .3s cubic-bezier(.2,.7,.2,1) both}
+.cxn{flex:1;min-width:0;display:flex;flex-direction:column}
+.cxn b{font-size:14px;line-height:20px;font-weight:500;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cxn em{font-style:normal;font-size:12px;line-height:16px;color:var(--muted)}
+.cxe{padding:28px 16px;text-align:center;font-size:14px;color:var(--muted)}
+.cxf{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-top:var(--b);font-size:12px;line-height:16px;color:var(--muted)}
+
+/* ---------- Toast ---------- */
+.xt{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147483003;max-width:min(92vw,420px);padding:10px 14px;background:var(--bg);border:var(--b);color:var(--text);font-size:14px;line-height:20px;box-shadow:0 8px 24px rgba(0,0,0,.45);animation:xr-toast .25s cubic-bezier(.2,.7,.2,1) both}
+.xt.bad{border-color:var(--danger);color:var(--bad)}
+
+/* ---------- Tab bar (phones only) ---------- */
+.tabbar{display:none}
+
+/* ---------- Phones ---------- */
+@media (max-width:900px){
+  /* Room for the tab bar */
+  main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+  .tray,#loadlog{bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+  .xt{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+
+  .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:28;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:rgba(13,13,13,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:var(--b);padding-bottom:env(safe-area-inset-bottom,0px);animation:xr-rise .4s cubic-bezier(.2,.7,.2,1) both}
+  .tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:6px 2px;background:none;border:0;color:var(--muted);font-size:11px;line-height:14px;font-weight:500;-webkit-tap-highlight-color:transparent;transition:color .15s,background .15s}
+  .tabbar .ico{display:grid;place-items:center;transition:transform .2s cubic-bezier(.2,.7,.2,1)}
+  .tabbar button::before{content:"";position:absolute;top:0;left:30%;right:30%;height:2px;background:var(--link);transform:scaleX(0);transition:transform .25s cubic-bezier(.2,.7,.2,1)}
+  .tabbar button.on{color:var(--accent)}
+  .tabbar button.on::before{transform:scaleX(1)}
+  .tabbar button.on .ico{transform:translateY(-1px) scale(1.08)}
+  .tabbar button:active{background:#1a1a1a}
+  .tabbar .tb-up .ico{width:40px;height:40px;background:#fff;color:#000}
+  .tabbar .tb-up{color:var(--text)}
+  .tabbar .tb-up::before{display:none}
+  .tabbar .tb-up:active .ico{transform:scale(.94)}
+
+  /* Overview: banner buttons and the Recent strips */
+  .banner .l>div[style]{flex-wrap:wrap;gap:12px 18px!important}
+  .banner .l .btn{flex:1 1 150px;justify-content:center}
+  .banner p{max-width:none}
+  .rs{margin-bottom:36px;gap:22px}
+  .rs-strip{margin:0 -16px;padding:2px 16px 4px;scroll-padding:0 16px}
+  .rc{flex-basis:76vw;max-width:280px}
+
+  /* Files page: drag and drop means nothing on a phone, and the two Upload buttons match */
+  .drop{display:none}
+  .head .btn{width:100%;max-width:none;justify-content:center}
+
+  /* Tables become cards: nothing is cut off or scrolls sideways. A drive is a card with its status, file count and
+     storage bar; a file is a row with its name, details and size. (The row buttons are hidden by app.js on every
+     screen: files are selected, then acted on from the bar above or the hold menu.) */
+  main table{display:block;width:calc(100% + 24px);margin:0 -12px;overflow:visible}
+  main table tbody{display:block;width:100%}
+  main table thead{display:none}
+  main table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:8px;padding:14px 0;border-bottom:var(--b)}
+  main table tbody td,main table.tall tbody td{display:block;min-width:0;height:auto;padding:0 12px;border:0;white-space:normal;background:transparent}
+  main table tbody td.hide-s,main table.tall tbody td.hide-s{display:none}
+  main table th:first-child,main table td:first-child{position:static;max-width:none;background:transparent}
+  main tbody tr:hover td:first-child{background:transparent}
+  main table tbody td.empty{grid-column:1/-1!important;grid-row:auto!important;padding:28px 12px}
+  .nm{min-width:0;width:100%}
+  .nm>div{min-width:0}
+  .nm .ln,.nm .t{display:block;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ls{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  main table:not(.tall) td:nth-child(1){grid-column:1;grid-row:1}
+  main table:not(.tall) td:nth-child(5){grid-column:2;grid-row:1}
+  main table:not(.tall) td:nth-child(2){grid-column:1;grid-row:2}
+  main table:not(.tall) td:nth-child(4){grid-column:2;grid-row:2;color:var(--muted);font-size:13px}
+  main table:not(.tall) td:nth-child(4)::after{content:" files"}
+  main table:not(.tall) td:nth-child(3){grid-column:1/-1;grid-row:3;font-size:13px;color:var(--sub)}
+  main table:not(.tall) .prog{width:100%}
+  main table.tall td:nth-child(1){grid-column:1;grid-row:1}
+  main table.tall td:nth-child(3){grid-column:2;grid-row:1;font-size:13px;color:var(--sub);text-align:right}
+  main table.tall td:nth-child(4){display:none}
+  main table.tall tr[data-folder] td:nth-child(2){grid-column:2;grid-row:1;color:var(--muted);font-size:13px}
+
+  /* Selection bar: stays at the bottom of the screen, above the tab bar, with big buttons */
+  #selbar.selbar{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px;margin:0 -4px 12px;border:var(--b);background:var(--purple);box-shadow:0 -8px 24px rgba(0,0,0,.45)}
+  #selbar.selbar>span:first-child{flex:1 1 100%;font-size:14px}
+  #selbar.selbar .grow{display:none}
+  #selbar.selbar .btn{flex:1 1 0;justify-content:center;min-height:44px;padding:6px 8px}
+
+  /* Hold menu: bigger rows */
+  .ctx button{min-height:44px}
+
+  /* Cache panel becomes a bottom sheet */
+  .cxp{align-items:flex-end;padding:0}
+  .cxbox{width:100%;max-height:82vh;padding-bottom:env(safe-area-inset-bottom,0px)}
+  .cxi .btn{min-height:40px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .rc,.xtag,.cxi,.cxbox,.cxp,.tabbar,.xt{animation:none!important}
+  .rc,.rc::before,.tabbar button,.tabbar .ico{transition:none!important}
+}
