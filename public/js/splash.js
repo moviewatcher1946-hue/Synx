@@ -33,6 +33,9 @@
   var HOLD_RANDOM_MS = 2400;
   // Slide-in delay: a random 0 to 600 ms per block, so blocks do not appear in the cursor's order.
   var STAGGER_MS = 600;
+  // A block is only removed once its slide-back has finished. The slide-back waits up to STAGGER_MS, then takes 400 ms
+  // (see splash.css), so removing it earlier cut it off mid-slide.
+  var SLIDE_OUT_MS = STAGGER_MS + 400 + 100;
   var BANNER = [
     '||                                               ||',
     '||   █   █ █████ █      ████  ███  █   █ █████   ||',
@@ -201,7 +204,7 @@
     var hold = HOLD_BASE_MS + rnd() * HOLD_RANDOM_MS;
     setTimeout(function () {
       el.classList.remove('on');
-      setTimeout(function () { el.remove(); delete state.lit[key]; }, 700);
+      setTimeout(function () { el.remove(); delete state.lit[key]; }, SLIDE_OUT_MS);
     }, hold);
   }
 
