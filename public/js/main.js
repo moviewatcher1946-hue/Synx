@@ -12,6 +12,7 @@ import {initPlayer,openPlayer} from "./player.js";
 import {openPreview,initPreview} from "./preview.js";
 import {initMotion} from "./motion.js";
 import {prefs,onPrefs,motionReduced} from "./preferences.js";
+import {initExtras,track} from "./extras.js";
 
 const bot=initAssistant();
 initNav(bot.open);initFolders();initUploader();initPlayer();initPreview();initMotion();
@@ -42,14 +43,17 @@ async function deleteOne(f){
  if(state.view==="Shared"||state.view==="Trash")await loadView(state.view);
 }
 
-const previewFile=f=>{if(state.demo)return say("Demo mode: previews use your own files.");openPreview(f)};
+// Opening a file (preview, play or download) is remembered for "Recently opened" on the dashboard.
+const previewFile=f=>{if(state.demo)return say("Demo mode: previews use your own files.");track(f);openPreview(f)};
+initExtras({open:previewFile});
 
 initFiles({
  onDelete:deleteOne,
  onPreview:previewFile,
- onPlay:f=>{if(state.demo)return say("Demo mode: playback is disabled.");openPlayer(f)},
+ onPlay:f=>{if(state.demo)return say("Demo mode: playback is disabled.");track(f);openPlayer(f)},
  onDownload:async f=>{
   if(state.demo)return say("Demo mode: downloads are disabled.");
+  track(f);
   try{say(`Downloading ${f.name}`);
    await download(f,(p,i)=>say(`Downloading ${f.name}: ${Math.round(p*100)}%${i?.bps?`\u2003${fmtRate(i.bps)}${i.eta!=null?`\u2003${fmtEta(i.eta)} left`:""}`:""}`,false,true));
    say(`Saved ${f.name}.`)}
