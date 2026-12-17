@@ -1,3 +1,10 @@
+/* No text selection on the dashboard: clicking and dragging no longer highlights text. Text boxes keep normal selection,
+   so typing, copying and pasting still work there. */
+body{-webkit-user-select:none;user-select:none}
+input,textarea,select,[contenteditable='true']{-webkit-user-select:text;user-select:text}
+::selection{background:transparent}
+input::selection,textarea::selection{background:rgba(139,92,246,.35)}
+
 /* Dashboard background: the purple grid pulses, and the layers cover the whole window so no edge line appears.
    Desktop only; phones keep their plain background. Loaded after fixes.css, so these rules replace the earlier background. */
 @media (min-width:901px) and (prefers-reduced-motion:no-preference){
