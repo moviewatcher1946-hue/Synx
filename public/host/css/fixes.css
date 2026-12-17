@@ -95,6 +95,28 @@ tbody tr.go:active td{background:#1a1a1a;transition:background-color .05s}
   #selbar:not(.selbar-empty){animation:fade-up .3s var(--r-ease) both}
   .pv{transition:background-color .3s ease}
 
+  /* Background, as on Render's hero: a faint purple grid with a light that sweeps across it every 24 seconds, and a
+     fine grain that shimmers. It sits behind the content and does not take part in clicks or layout. */
+  main{position:relative;isolation:isolate}
+  main::before,main::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+  main::before{
+    background-image:
+      linear-gradient(90deg,transparent 0%,rgba(139,92,246,.10) 50%,transparent 100%),
+      linear-gradient(to right,rgba(139,92,246,.07) 1px,transparent 1px),
+      linear-gradient(rgba(139,92,246,.07) 1px,transparent 1px);
+    background-size:40% 100%,64px 64px,64px 64px;
+    background-repeat:no-repeat,repeat,repeat;
+    background-position:-40% 0,0 0,0 0;
+    animation:grid-sweep 24s ease-in-out infinite;
+  }
+  main::after{
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+    opacity:.06;
+    animation:grain 1s steps(4) infinite;
+  }
+  @keyframes grid-sweep{from{background-position:-40% 0,0 0,0 0}to{background-position:140% 0,0 0,0 0}}
+  @keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-8px,5px)}50%{transform:translate(6px,-7px)}75%{transform:translate(-4px,-3px)}100%{transform:translate(0,0)}}
+
   /* The top bar gains a shadow as the page scrolls under it, where the browser supports scroll-linked animation. */
   @supports (animation-timeline:scroll()){
     .top{animation:d-bar linear both;animation-timeline:scroll(root);animation-range:0px 48px}
