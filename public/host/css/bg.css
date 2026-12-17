@@ -1,0 +1,13 @@
+/* Dashboard background: the purple grid pulses, and the layers cover the whole window so no edge line appears.
+   Desktop only; phones keep their plain background. Loaded after fixes.css, so these rules replace the earlier background. */
+@media (min-width:901px) and (prefers-reduced-motion:no-preference){
+  /* Fixed to the window, not to the scrolling page: the background stays put behind the content, and it never stops
+     short of the bottom edge. Oversized so the moving layers never reveal an edge. */
+  main::before,main::after{position:fixed;inset:-24px;z-index:-1}
+  /* The grid: the sweep of light keeps going, and the whole grid pulses brighter and dimmer in a slow breath. */
+  main::before{animation:grid-sweep 24s ease-in-out infinite,grid-throb 4s ease-in-out infinite}
+  /* The grain moves in steps by shifting its texture only, so no part of the layer is ever pushed off-screen. */
+  main::after{animation:grain-steps 1s steps(4) infinite}
+  @keyframes grid-throb{0%,100%{filter:brightness(.8)}50%{filter:brightness(1.35)}}
+  @keyframes grain-steps{0%{background-position:0 0}25%{background-position:-16px 10px}50%{background-position:12px -14px}75%{background-position:-8px -6px}100%{background-position:0 0}}
+}
