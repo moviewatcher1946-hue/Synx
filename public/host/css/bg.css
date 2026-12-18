@@ -5,13 +5,26 @@ input,textarea,select,[contenteditable='true']{-webkit-user-select:text;user-sel
 ::selection{background:transparent}
 input::selection,textarea::selection{background:rgba(139,92,246,.35)}
 
-/* Dashboard background: the purple grid and its light are localized to the top of the page, where Render's hero has them,
-   and fade out before the content below. Desktop only; phones keep their plain background. */
+/* Dashboard background: the purple grid and its light sit in a different place on each page. The overview has the band
+   across the top; the rest are set by body[data-page] (see chrome-menu.js). Desktop only. */
 @media (min-width:901px) and (prefers-reduced-motion:no-preference){
-  main::before,main::after{
-    position:absolute;top:0;left:0;right:0;height:760px;bottom:auto;
+  main::before,main::after{position:absolute;z-index:-1;pointer-events:none;
     -webkit-mask-image:linear-gradient(#000 45%,transparent 100%);mask-image:linear-gradient(#000 45%,transparent 100%);
-    z-index:-1;pointer-events:none}
+    top:0;left:0;right:0;bottom:auto;height:760px}
+  /* Files: a band down the right side. */
+  body[data-page="files"] main::before,body[data-page="files"] main::after{
+    top:0;bottom:0;left:auto;right:0;width:46%;height:auto;
+    -webkit-mask-image:linear-gradient(to left,#000 35%,transparent 100%);mask-image:linear-gradient(to left,#000 35%,transparent 100%)}
+  /* Trash: a band down the left side. */
+  body[data-page="trash"] main::before,body[data-page="trash"] main::after{
+    top:0;bottom:0;left:0;right:auto;width:46%;height:auto;
+    -webkit-mask-image:linear-gradient(to right,#000 35%,transparent 100%);mask-image:linear-gradient(to right,#000 35%,transparent 100%)}
+  /* A drive: a band along the bottom. */
+  body[data-page="drive"] main::before,body[data-page="drive"] main::after{
+    top:auto;bottom:0;height:520px;
+    -webkit-mask-image:linear-gradient(to top,#000 40%,transparent 100%);mask-image:linear-gradient(to top,#000 40%,transparent 100%)}
+  /* Offline: the top band, as on the overview. */
+  body[data-page="offline"] main::before,body[data-page="offline"] main::after{height:520px}
   /* The grid: the light keeps sweeping across it, and the grid pulses brighter and dimmer in a slow breath. */
   main::before{animation:grid-sweep 24s ease-in-out infinite,grid-throb 4s ease-in-out infinite}
   /* The grain moves in steps by shifting its texture only. */

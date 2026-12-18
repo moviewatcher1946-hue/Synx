@@ -1,7 +1,14 @@
-// Use the dashboard's own right-click menu on the computer. The browser's menu is hidden, except inside text boxes,
-// where copy and paste still need it. This runs before the page's own handlers; it only stops the browser menu, so the
-// dashboard's menu still opens as before.
+// Sets the page name on <body> (data-page) from the address, so the background can sit in a different place on each page.
+// Also turns the browser's right-click menu off on the computer, except inside text boxes, so the dashboard's own menu is used.
 const phone = matchMedia("(max-width:900px)");
+function setPage() {
+  const h = location.hash || "#/";
+  const p = h.startsWith("#/files") ? "files" : h.startsWith("#/drive/") ? "drive" : h.startsWith("#/trash") ? "trash" : h.startsWith("#/offline") ? "offline" : "overview";
+  document.body.dataset.page = p;
+}
+addEventListener("hashchange", setPage);
+setPage();
+
 addEventListener("contextmenu", e => {
   if (phone.matches) return;
   if (e.target.closest?.("input,textarea,select,[contenteditable='true']")) return;
