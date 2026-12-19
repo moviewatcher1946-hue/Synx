@@ -9,12 +9,13 @@ importScripts("/sw-core.js");
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 const tokens = new Map();
 const SHELL = "synx-shell-v1";
-const SHELL_PATHS = /^\/(host\/|css\/|js\/|sw-core\.js$|sw\.js$|$)/;
+const OFFLINE = "synx-offline-v1"; // the user's cached files (written by the dashboard). Never delete this one.
+const SHELL_PATHS = /^\/(host\/|css\/|js\/|sw-core\.js$|sw\.js$|manifest\.webmanifest$|icon\.svg$|$)/;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(Promise.all([
   self.clients.claim(),
-  caches.keys().then(keys => Promise.all(keys.filter(k => k !== SHELL).map(k => caches.delete(k)))),
+  caches.keys().then(keys => Promise.all(keys.filter(k => k !== SHELL && k !== OFFLINE).map(k => caches.delete(k)))),
 ])));
 
 async function accessToken(acc, force = false) {

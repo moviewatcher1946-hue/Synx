@@ -1,225 +1,113 @@
-// Keep files offline on this device.
-// Each saved file is encrypted with a key that is created on this device and cannot be exported, so a saved copy can
-// only be read by this browser on this device. Nothing here is sent to any server or other app.
-import { fetchBlob } from "../../js/drive.js";
+// Offline support for the dashboard. Loaded first (see index.html), before extras.js and app.js.
+//  - registers the service worker (public/sw.js), which keeps the pages and code for use with no connection;
+//  - saves the last list of files, so the dashboard still shows it with no connection;
+//  - while offline, a file that is cached on this device opens from its saved copy.
 import { api } from "../../js/api.js";
 
-const DB = "synx-offline";
-const MIME = {
-  pdf: "application/pdf", mp4: "video/mp4", webm: "video/webm", mkv: "video/x-matroska", mov: "video/quicktime",
-  mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", flac: "audio/flac",
-  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp",
-  cbz: "application/vnd.comicbook+zip", txt: "text/plain", md: "text/plain", csv: "text/csv", json: "application/json",
-};
-const mimeOf = f => MIME[String(f.ext || "").toLowerCase()] || "application/octet-stream";
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const fmt = b => b >= 2 ** 30 ? (b / 2 ** 30).toFixed(2) + " GB" : b >= 2 ** 20 ? (b / 2 ** 20).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
-const when = t => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const SHELL = 'synx-shell-v1', CACHE = 'synx-offline-v1', IDX_KEY = 'synx.cache.index', SNAP_KEY = 'synx.snapshot.v1';
+// Types a browser can show on its own in a new tab. Anything else is saved to the device instead.
+const SHOWN = /^(pdf|png|jpe?g|gif|webp|svg|txt|md|json|csv|mp4|m4v|mov|webm|mp3|m4a|wav|ogg)$/i;
+const SHELL_RE = /^\/(host\/|css\/|js\/|sw-core\.js$|sw\.js$|manifest\.webmanifest$|icon\.svg$)/;
 
-// ---------- storage (IndexedDB, this origin only) ----------
-let dbp = null;
-function db() {
-  return dbp ||= new Promise((res, rej) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("keys"); r.result.createObjectStore("files"); };
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
-}
-async function tx(store, mode, fn) {
-  const d = await db();
-  return new Promise((res, rej) => {
-    const t = d.transaction(store, mode);
-    const req = fn(t.objectStore(store));
-    t.oncomplete = () => res(req.result);
-    t.onerror = () => rej(t.error);
-    t.onabort = () => rej(t.error);
-  });
-}
+const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const cached = () => read(IDX_KEY, {});
 
-// One AES-GCM key for this device. extractable: false means the key bytes can never be read by any script or app.
-let keyp = null;
-function key() {
-  return keyp ||= (async () => {
-    const saved = await tx("keys", "readonly", s => s.get("main"));
-    if (saved) return saved;
-    const k = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-    await tx("keys", "readwrite", s => s.put(k, "main"));
-    return k;
-  })();
+let offline = false;
+const isOffline = () => offline || navigator.onLine === false;
+
+// ---------- banner: shown above the dashboard while the saved list is in use ----------
+let bar = null;
+function showBar(text) {
+  if (!text) { bar?.remove(); bar = null; return; }
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'offBanner';
+    bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:relative;z-index:50;padding:8px 14px;padding-top:calc(8px + env(safe-area-inset-top,0px));background:var(--purple,#2b1a4a);color:#fff;font:500 13px/18px Inter,system-ui,sans-serif;border-bottom:.8px solid rgba(255,255,255,.2)';
+    document.body.prepend(bar);
+  }
+  bar.textContent = text;
+}
+let noteT = 0;
+function note(text) { showBar(text); clearTimeout(noteT); noteT = setTimeout(() => offline ? showBar(offlineText()) : showBar(''), 3500); }
+function offlineText(when) {
+  const d = when ? ' from ' + new Date(when).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  return `Offline. Showing the list saved${d}. Cached files still open.`;
 }
 
-async function keep(file) {
-  const blob = await fetchBlob(file, mimeOf(file));
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await key(), await blob.arrayBuffer());
-  await tx("files", "readwrite", s => s.put({
-    iv, data, mime: mimeOf(file), name: file.name, ext: file.ext || "", bytes: blob.size, acc: file.acc, savedAt: Date.now(),
-  }, String(file.id)));
+// ---------- saved list ----------
+function saveSnap(d) {
+  if (write(SNAP_KEY, { t: Date.now(), d })) return;
+  // Too big for this browser's storage: keep the list and drop the per-part detail.
+  write(SNAP_KEY, { t: Date.now(), d: { ...d, files: (d.files || []).map(({ parts, ...f }) => f) } });
 }
 
-async function openSaved(id) {
-  const rec = await tx("files", "readonly", s => s.get(String(id)));
-  if (!rec) throw new Error("This file isn't saved on this device.");
-  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: rec.iv }, await key(), rec.data);
-  return { blob: new Blob([plain], { type: rec.mime }), rec };
-}
-
-// Keys and metadata of every saved file, newest first. The encrypted bytes are not read here.
-async function listWithIds() {
-  const d = await db();
-  const ids = await new Promise((res, rej) => {
-    const req = d.transaction("files", "readonly").objectStore("files").getAllKeys();
-    req.onsuccess = () => res(req.result.map(String));
-    req.onerror = () => rej(req.error);
-  });
-  const rows = await tx("files", "readonly", s => s.getAll());
-  return rows.map((r, i) => ({ id: ids[i], name: r.name, ext: r.ext, mime: r.mime, bytes: r.bytes, savedAt: r.savedAt }))
-    .sort((a, b) => b.savedAt - a.savedAt);
-}
-async function savedIds() { return (await listWithIds()).map(r => r.id); }
-
-async function removeSaved(id) { await tx("files", "readwrite", s => s.delete(String(id))); }
-async function wipeAll() {
-  await tx("files", "readwrite", s => s.clear());
-  await tx("keys", "readwrite", s => s.clear());
-  keyp = null;
-}
-
-// Asks the browser to keep this data when space runs low. The browser may still refuse.
-async function keepPersistent() {
-  try { return await navigator.storage?.persist?.(); } catch { return false; }
-}
-async function usage() {
-  const e = (await navigator.storage?.estimate?.()) || {};
-  return { used: e.usage || 0, quota: e.quota || 0 };
-}
-
-// ---------- the Offline page ----------
-const view = () => document.getElementById("view");
-function status(text) {
-  const t = document.getElementById("tray");
-  t.hidden = !text;
-  t.textContent = text || "";
-}
-
-async function showLibrary() {
-  const v = view();
-  if (!v || v.querySelector("#offRows")) return;
-  v.innerHTML = `<div class="head"><div><h1>Offline</h1><p>Files kept on this device. They are encrypted here and can only be opened in this browser on this device.</p></div></div>
-    <div class="hint" id="offMeter">Loading…</div>
-    <table class="tall"><thead><tr><th>File</th><th>Size</th><th>Saved</th><th></th></tr></thead><tbody id="offRows"></tbody></table>
-    <p><button class="btn ghost" id="offWipe" type="button">Delete all saved files</button></p>`;
-  const rows = await listWithIds().catch(() => []);
-  const u = await usage();
-  const saved = rows.reduce((s, r) => s + (r.bytes || 0), 0);
-  const meter = document.getElementById("offMeter");
-  if (meter) meter.textContent = `${rows.length} saved · ${fmt(saved)} on this device · browser space used ${fmt(u.used)} of ${fmt(u.quota)}`;
-  const body = document.getElementById("offRows");
-  if (!body) return;
-  body.innerHTML = rows.length ? rows.map(r => `<tr data-id="${esc(r.id)}"><td class="nm"><span class="t">${esc(r.name)}${r.ext ? "." + esc(r.ext) : ""}</span></td><td>${fmt(r.bytes || 0)}</td><td>${when(r.savedAt)}</td><td class="acts"><button class="btn sm" data-open type="button">Open</button> <button class="btn sm ghost" data-rm type="button">Remove</button></td></tr>`).join("")
-    : `<tr><td colspan="4">Nothing is saved yet. Open a drive and press Keep offline.</td></tr>`;
-}
-
-async function showSaved(id) {
+const origOverview = api.overview;
+api.overview = async function (...a) {
   try {
-    const { blob, rec } = await openSaved(id);
-    const url = URL.createObjectURL(blob);
-    const t = rec.mime;
-    let html;
-    if (t.startsWith("image/")) html = `<img class="pvimg" src="${url}" alt="">`;
-    else if (t === "application/pdf") html = `<iframe class="pvframe" src="${url}"></iframe>`;
-    else if (t.startsWith("video/")) html = `<video class="pvimg" src="${url}" controls playsinline></video>`;
-    else if (t.startsWith("audio/")) html = `<audio src="${url}" controls></audio>`;
-    else if (t.startsWith("text/") || t === "application/json") html = `<pre class="pvtxt">${esc(await blob.slice(0, 512 * 1024).text())}</pre>`;
-    else html = `<p class="pvnote">No preview for this type.</p><a class="btn" href="${url}" download="${esc(rec.name)}${rec.ext ? "." + esc(rec.ext) : ""}">Save file</a>`;
-    document.getElementById("pvTitle").textContent = rec.name + (rec.ext ? "." + rec.ext : "");
-    document.getElementById("pvBody").innerHTML = html;
-    document.getElementById("pvm").hidden = false;
-    const closeBtn = document.getElementById("pvClose");
-    const close = () => { URL.revokeObjectURL(url); closeBtn.removeEventListener("click", close); };
-    closeBtn.addEventListener("click", close);
-  } catch (e) { status(e.message); }
+    const d = await origOverview.apply(this, a);
+    if (offline) location.reload(); // back online: reload to get fresh data
+    offline = false; showBar(''); saveSnap(d);
+    return d;
+  } catch (e) {
+    const s = read(SNAP_KEY, null);
+    const network = e instanceof TypeError || navigator.onLine === false;
+    if (!s || !network) throw e;
+    offline = true; showBar(offlineText(s.t));
+    return s.d;
+  }
+};
+
+// ---------- service worker and the app's own files ----------
+// Copies the pages and code the dashboard uses into the saved app cache, so they open with no signal.
+async function precache() {
+  if (!('caches' in window) || !navigator.onLine) return;
+  try {
+    const urls = new Set(['/', '/host/index.html', '/manifest.webmanifest', '/icon.svg', '/css/splash.css', '/js/splash.js']);
+    for (const e of performance.getEntriesByType('resource')) {
+      const u = new URL(e.name);
+      if (u.origin === location.origin && SHELL_RE.test(u.pathname)) urls.add(u.pathname);
+    }
+    const c = await caches.open(SHELL);
+    for (const u of urls) await c.add(u).catch(() => {});
+  } catch {}
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').then(() => setTimeout(precache, 2500)).catch(e => console.warn('offline:', e));
+}
+window.addEventListener('load', () => setTimeout(precache, 4000));
+
+// ---------- cached files: open the saved copy while offline ----------
+async function openCopy(id) {
+  const entry = cached()[id];
+  const c = await caches.open(CACHE);
+  const r = await c.match(`/__synx_cache__/${encodeURIComponent(id)}`);
+  if (!r || !entry) return false;
+  const url = URL.createObjectURL(await r.blob());
+  const ext = String(entry.x || '').toLowerCase();
+  if (SHOWN.test(ext)) {
+    if (!window.open(url, '_blank')) location.href = url;
+  } else {
+    const a = document.createElement('a');
+    a.href = url; a.download = entry.n; document.body.appendChild(a); a.click(); a.remove();
+  }
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+  return true;
 }
 
-// Clicks on the Offline page.
-document.addEventListener("click", async e => {
-  if (e.target.closest?.("#offWipe")) {
-    if (!confirm("Delete every file saved on this device? This cannot be undone.")) return;
-    try { await wipeAll(); } catch (err) { return status(err.message); }
-    status("");
-    view().innerHTML = "";
-    showLibrary();
-    return;
-  }
-  const row = e.target.closest?.("#offRows tr[data-id]");
-  if (!row) return;
-  if (e.target.closest("[data-rm]")) {
-    await removeSaved(row.dataset.id).catch(err => status(err.message));
-    row.remove();
-    return;
-  }
-  if (e.target.closest("[data-open]")) showSaved(row.dataset.id);
-});
+document.addEventListener('click', e => {
+  if (!isOffline()) return; // online, everything works as before
+  const el = e.target.closest?.('#view [data-id], #view [data-open], #recentSec [data-open]');
+  if (!el) return;
+  const ctl = e.target.closest('button,a,input,label');
+  if (ctl && ctl !== el) return; // a control inside the row (Cache, menus) works as usual
+  const id = String(el.dataset.open ?? el.dataset.id);
+  if (!cached()[id]) return; // not saved here: normal behaviour (it will say it needs a connection)
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  openCopy(id).then(ok => { if (!ok) note('That copy is gone from this device.'); })
+    .catch(() => note('Could not open the saved copy.'));
+}, true);
 
-// ---------- Keep a whole drive offline ----------
-async function keepDrive(k) {
-  const data = await api.overview();
-  const files = data.files.filter(f => f.acc === k || f.parts?.some(p => p.acc === k));
-  const total = files.reduce((s, f) => s + (f.bytes || 0), 0);
-  if (!confirm(`Keep ${files.length} file${files.length === 1 ? "" : "s"} (${fmt(total)}) on this device?`)) return;
-  await keepPersistent();
-  const already = new Set(await savedIds());
-  let n = 0;
-  for (const f of files) {
-    if (already.has(String(f.id))) continue;
-    status(`Saving ${++n} of ${files.length}: ${f.name}${f.ext ? "." + f.ext : ""}`);
-    try { await keep(f); } catch (err) { console.error(err); }
-  }
-  status(`Saved ${n} new file${n === 1 ? "" : "s"}. Open Offline to see them.`);
-  setTimeout(() => status(""), 4000);
-}
-
-// ---------- buttons: sidebar "Offline" and "Keep offline" on a drive page ----------
-const ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9a8 8 0 0 1 16 0v6H4z"/><path d="M9 19v2M15 19v2"/></svg>';
-function addButtons() {
-  const up = document.getElementById("s-up");
-  if (up && !document.getElementById("s-offline")) {
-    const b = document.createElement("button");
-    b.className = "nav";
-    b.id = "s-offline";
-    b.type = "button";
-    b.innerHTML = `${ICON}<span>Offline</span>`;
-    up.parentNode.insertBefore(b, up.nextSibling);
-  }
-  const m = /^#\/drive\/(.+)$/.exec(location.hash);
-  const head = document.querySelector("#view .head");
-  if (m && head && !document.getElementById("b-keep")) {
-    const b = document.createElement("button");
-    b.className = "btn";
-    b.id = "b-keep";
-    b.type = "button";
-    b.textContent = "Keep offline";
-    b.addEventListener("click", () => keepDrive(decodeURIComponent(m[1])).catch(err => alert(err.message)));
-    head.appendChild(b);
-  }
-  if (location.hash === "#/offline" && !document.getElementById("offRows")) showLibrary();
-}
-
-let queued = false;
-new MutationObserver(() => {
-  if (queued) return;
-  queued = true;
-  requestAnimationFrame(() => { queued = false; addButtons(); });
-}).observe(document.body, { childList: true, subtree: true });
-
-document.addEventListener("click", e => {
-  if (!e.target.closest?.("#s-offline")) return;
-  document.getElementById("side")?.classList.remove("open");
-  location.hash = "#/offline";
-});
-addEventListener("hashchange", () => { if (location.hash === "#/offline") showLibrary(); });
-
-// With no connection on the dashboard's front page, open the saved files instead.
-if (!navigator.onLine && (location.hash === "" || location.hash === "#/")) location.hash = "#/offline";
-addButtons();
+window.addEventListener('online', () => { if (offline) location.reload(); });
