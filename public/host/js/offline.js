@@ -55,6 +55,8 @@ api.overview = async function (...a) {
     const network = e instanceof TypeError || navigator.onLine === false;
     if (!s || !network) throw e;
     offline = true; showBar(offlineText(s.t));
+    // The list is on screen from the saved copy: close the start-up splash now instead of waiting for the page's load.
+    setTimeout(() => document.getElementById('splash')?.remove(), 1200);
     return s.d;
   }
 };
