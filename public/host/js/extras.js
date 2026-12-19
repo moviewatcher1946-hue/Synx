@@ -1,4 +1,4 @@
-// Synx host dashboard extras: offline Cache (no Synx-side limit), Recently opened / Recently added, a phone tab bar.
+// Synx host dashboard extras: offline Cache, Recently opened / Recently added, a phone tab bar, and folder caching.
 // app.js is NOT edited. This file watches the page instead:
 //  - it reads the overview data as app.js loads it (it wraps api.overview, so there is no extra network call),
 //  - it adds buttons to what app.js draws into #view and #side, and puts them back after every redraw.
@@ -21,7 +21,7 @@ const P = {
 };
 
 // No limit is set by Synx. The browser still caps how much it stores for this site, and a copy that does not fit is refused.
-const MB = 1024 * 1024, CAP = Infinity;
+const MB = 1024 * 1024;
 const CACHE_NAME = "synx-offline-v1", IDX_KEY = "synx.cache.index", OPEN_KEY = "synx.recent.opened";
 const PLAYABLE = /^(mp4|mov|mkv|avi|webm|m4v|wmv|flv|mpg|mpeg|3gp|mp3|wav|m4a|flac|ogg|aac|wma|opus)$/i;
 const MIME = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", txt: "text/plain", md: "text/plain", json: "application/json", csv: "text/csv", mp4: "video/mp4", mov: "video/quicktime", mp3: "audio/mpeg", wav: "audio/wav", zip: "application/zip" };
@@ -69,9 +69,10 @@ function say(msg, bad, sticky) {
 }
 
 // ---------- offline cache ----------
-// Copies live in the browser's Cache Storage; the list (name, size, time) is in localStorage. Classic Synx uses the same
-// cache and list, so both pages share one cache.
+// Copies live in the browser's Cache Storage; the list (name, size, time) is in localStorage. Classic Synx and
+// offline.js use the same cache and list, so the list is re-read from storage before every change (never a stale copy).
 let index = read(IDX_KEY, {});
+const sync = () => { index = read(IDX_KEY, {}); };
 const used = () => Object.values(index).reduce((s, e) => s + (+e.b || 0), 0);
 const isCached = id => !!index[String(id)];
 const busy = new Set();
@@ -83,6 +84,7 @@ const sizeOf = f => {
 const persist = () => write(IDX_KEY, index);
 
 async function uncache(id) {
+  sync();
   try { const c = await caches.open(CACHE_NAME); await c.delete(urlOf(id)); } catch {}
   delete index[id]; persist(); refreshUI();
 }
@@ -93,6 +95,7 @@ async function clearAll() {
 // Caches one file. Returns { ok, size } or { err, full?, fatal? }. It never shows a message itself.
 async function cacheOne(f) {
   const id = String(f.id);
+  sync();
   if (busy.has(id)) return { err: "Already caching that file." };
   if (!("caches" in window)) return { err: "This browser can't keep an offline cache.", fatal: true };
   const size = sizeOf(f);
@@ -103,6 +106,7 @@ async function cacheOne(f) {
     const blob = await fetchBlob(f, type);
     const c = await caches.open(CACHE_NAME);
     await c.put(urlOf(id), new Response(blob, { headers: { "Content-Type": type, "Content-Length": String(blob.size) } }));
+    sync();
     index[id] = { n: nameOf(f), b: blob.size, t: Date.now(), x: f.ext, a: f.acc };
     if (!persist()) { delete index[id]; await c.delete(urlOf(id)); throw new Error("Could not save the cache list on this device."); }
     return { ok: true, size: blob.size };
@@ -118,6 +122,7 @@ async function cacheOne(f) {
 async function cacheSelected() {
   const files = selectedFiles();
   if (!files.length) return say("Select a file first.", true);
+  sync();
   if (files.every(f => isCached(f.id))) {
     for (const f of files) await uncache(String(f.id));
     return say(files.length === 1 ? `Removed ${nameOf(files[0])} from the offline cache.` : `Removed ${files.length} files from the offline cache.`);
@@ -134,6 +139,7 @@ async function cacheSelected() {
   else say(firstErr || "Nothing was cached.", true);
 }
 async function saveCopy(id) {
+  sync();
   const e = index[id]; if (!e) return;
   try {
     const c = await caches.open(CACHE_NAME), r = await c.match(urlOf(id));
@@ -146,6 +152,7 @@ async function saveCopy(id) {
 // Makes the list match what is really stored, and drops anything that is not on the list.
 async function prune() {
   if (!("caches" in window)) return;
+  sync();
   try {
     const c = await caches.open(CACHE_NAME), keys = await c.keys();
     const want = new Set(Object.keys(index).map(urlOf)), have = new Set();
@@ -155,6 +162,51 @@ async function prune() {
     if (changed) persist();
     refreshUI();
   } catch {}
+}
+
+// ---------- folders: a Cache button on each folder keeps every file inside it, subfolders included ----------
+// A button, not a selection: on a phone a tap on a folder opens it, so folders cannot be selected that way.
+const folderFiles = p => data ? data.files.filter(f => (f.path || "") === p || (f.path || "").startsWith(p + "/")) : [];
+const folderLabel = p => p.split("/").pop() || p;
+let folderBusy = false;
+async function cacheFolder(p) {
+  if (folderBusy) return say("Already caching a folder. Wait for it to finish.", true);
+  const all = folderFiles(p), name = folderLabel(p);
+  if (!all.length) return say(`${name} has no files to cache.`, true);
+  sync();
+  if (all.every(f => isCached(f.id))) {
+    for (const f of all) await uncache(String(f.id));
+    return say(`Removed ${all.length} file${all.length === 1 ? "" : "s"} in ${name} from the offline cache.`);
+  }
+  const todo = all.filter(f => !isCached(f.id));
+  let ok = 0, bytes = 0, firstErr = "";
+  folderBusy = true; paintFolders();
+  try {
+    for (let i = 0; i < todo.length; i++) {
+      say(`Caching ${name}: ${i + 1} of ${todo.length}…`, false, true);
+      const r = await cacheOne(todo[i]);
+      if (r.ok) { ok++; bytes += r.size; } else { firstErr = firstErr || r.err; if (r.full || r.fatal) break; }
+    }
+  } finally { folderBusy = false; paintFolders(); }
+  if (!firstErr) say(`Cached ${name}: ${ok} file${ok === 1 ? "" : "s"} (${fmt(bytes)}).`);
+  else say(`Cached ${ok} of ${todo.length} in ${name}. ${firstErr}`, true);
+}
+function paintFolders() {
+  $$("#view [data-folder]").forEach(el => {
+    const p = el.dataset.folder;
+    const host = el.matches("tr") ? el.querySelector(".nm") : el;
+    if (!host) return;
+    const all = folderFiles(p);
+    const done = all.length > 0 && all.every(f => isCached(f.id));
+    const some = !done && all.some(f => isCached(f.id));
+    const sig = `${done}${some}${folderBusy}`;
+    const label = folderBusy ? "Caching…" : done ? "Cached" : some ? "Partly" : "Cache";
+    const title = done ? "Remove the offline copies of everything in this folder" : "Keep a copy of every file in this folder, subfolders included";
+    let b = host.querySelector(":scope > .fcbtn");
+    if (b && b.dataset.sig === sig) return;
+    const html = `<button type="button" class="btn o sm fcbtn${done ? " on" : ""}" data-fcache="${esc(p)}" data-sig="${sig}" title="${esc(title)}"${folderBusy ? " disabled" : ""}>${label}</button>`;
+    if (b) b.outerHTML = html; else host.insertAdjacentHTML("beforeend", html);
+  });
 }
 
 // ---------- selection (read from the page: app.js marks selected rows and cards with .picked) ----------
@@ -206,11 +258,12 @@ function openFile(f) {
 // ---------- painting: runs after every redraw ----------
 let q = 0;
 function schedule() { if (q) return; q = requestAnimationFrame(() => { q = 0; try { paintAll(); } catch (e) { console.warn("extras:", e); } }); }
-function refreshUI() { schedule(); renderPanel(); }
+function refreshUI() { sync(); schedule(); renderPanel(); }
 const selObs = new MutationObserver(() => { try { paintSel(); } catch {} });
 
 function paintAll() {
-  paintRecent(); paintSide(); paintTabs(); paintHints(); paintTags();
+  sync();
+  paintRecent(); paintSide(); paintTabs(); paintHints(); paintTags(); paintFolders();
   selObs.disconnect();
   const sb = $("#selbar");
   if (sb) { selObs.observe(sb, { childList: true }); paintSel(); }
@@ -324,6 +377,7 @@ function paintTabs() {
 let panel = null;
 function renderPanel() {
   if (!panel) return;
+  sync();
   const u = used(), ids = Object.keys(index).sort((a, b) => index[b].t - index[a].t);
   const bar = panel.querySelector(".cxbar"); bar.hidden = true; // there is no fixed size to show a bar against
   panel.querySelector(".cxtxt").innerHTML = `<span>${esc(fmt(u))} used</span><span>No limit set by Synx</span>`;
@@ -367,6 +421,8 @@ document.addEventListener("click", e => {
 }, true);
 document.addEventListener("click", e => {
   const t = e.target;
+  const fb = t.closest?.("[data-fcache]");
+  if (fb) { cacheFolder(fb.dataset.fcache); return; }
   if (t.closest?.("[data-xsel]")) return void cacheSelected();
   if (t.closest?.("[data-xctx]")) { $(".ctx")?.remove(); return void cacheSelected(); }
   if (t.closest?.("#x-cache")) return void openPanel();
@@ -386,6 +442,7 @@ buildTabs();
 new MutationObserver(schedule).observe($("#view"), { childList: true });
 new MutationObserver(schedule).observe($("#side"), { childList: true });
 addEventListener("hashchange", schedule);
+addEventListener("storage", refreshUI); // another tab changed the cache
 phone.addEventListener?.("change", schedule);
 prune();
 schedule();
