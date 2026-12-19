@@ -1,8 +1,10 @@
 // Offline support for the dashboard. Loaded first (see index.html), before extras.js and app.js.
 //  - registers the service worker (public/sw.js), which keeps the pages and code for use with no connection;
 //  - saves the last list of files, so the dashboard still shows it with no connection;
-//  - while offline, a file that is cached on this device opens from its saved copy (comics open in the reader).
+//  - while offline, a file that is cached on this device opens from its saved copy (comics open in the reader);
+//  - the Offline cache panel gets a View button on each saved file (opens it, does not download it).
 import { api } from "../../js/api.js";
+import { openPreview } from "../../js/preview.js";
 
 const SHELL = 'synx-shell-v1', CACHE = 'synx-offline-v1', IDX_KEY = 'synx.cache.index', SNAP_KEY = 'synx.snapshot.v1';
 // Types a browser can show on its own in a new tab. Anything else is saved to the device instead.
@@ -80,14 +82,22 @@ if ('serviceWorker' in navigator) {
 }
 window.addEventListener('load', () => setTimeout(precache, 4000));
 
-// ---------- cached files: open the saved copy while offline ----------
+// ---------- viewing a saved copy: opens it, never downloads it ----------
+// Comics go to the page reader (it reads the saved copy). Images, PDFs, text and video open in a new tab.
+// Anything the browser cannot show is saved to the device, since there is no viewer for it.
 async function openCopy(id) {
   const entry = cached()[id];
+  if (!entry) return false;
+  const ext = String(entry.x || '').toLowerCase();
+  if (ext === 'cbz') {
+    const dot = entry.n.lastIndexOf('.');
+    await openPreview({ id, name: dot > 0 ? entry.n.slice(0, dot) : entry.n, ext: 'cbz', acc: entry.a, bytes: entry.b });
+    return true;
+  }
   const c = await caches.open(CACHE);
   const r = await c.match(`/__synx_cache__/${encodeURIComponent(id)}`);
-  if (!r || !entry) return false;
+  if (!r) return false;
   const url = URL.createObjectURL(await r.blob());
-  const ext = String(entry.x || '').toLowerCase();
   if (SHOWN.test(ext)) {
     if (!window.open(url, '_blank')) location.href = url;
   } else {
@@ -98,6 +108,7 @@ async function openCopy(id) {
   return true;
 }
 
+// Clicking a cached file on the dashboard, while offline, opens its saved copy.
 document.addEventListener('click', e => {
   if (!isOffline()) return; // online, everything works as before
   const el = e.target.closest?.('#view [data-id], #view [data-open], #recentSec [data-open]');
@@ -105,12 +116,32 @@ document.addEventListener('click', e => {
   const ctl = e.target.closest('button,a,input,label');
   if (ctl && ctl !== el) return; // a control inside the row (Cache, menus) works as usual
   const id = String(el.dataset.open ?? el.dataset.id);
-  const entry = cached()[id];
-  if (!entry) return; // not saved here: normal behaviour (it will say it needs a connection)
-  // Comics open in the page reader, which reads the saved copy itself (see preview.js).
-  if (String(entry.x || '').toLowerCase() === 'cbz') return;
+  if (!cached()[id]) return; // not saved here: normal behaviour (it will say it needs a connection)
   e.preventDefault();
   e.stopImmediatePropagation();
+  openCopy(id).then(ok => { if (!ok) note('That copy is gone from this device.'); })
+    .catch(() => note('Could not open the saved copy.'));
+}, true);
+
+// The Offline cache panel: a View button on each saved file, before Save. The panel is drawn by extras.js,
+// so this adds the button after each redraw.
+function addViewButtons() {
+  document.querySelectorAll('.cxlist [data-save]').forEach(save => {
+    const row = save.closest('.cxi');
+    if (!row || row.querySelector('[data-view]')) return;
+    save.insertAdjacentHTML('beforebegin', `<button class="btn o sm" type="button" data-view="${save.dataset.save}">View</button>`);
+  });
+}
+new MutationObserver(addViewButtons).observe(document.body, { childList: true, subtree: true });
+
+document.addEventListener('click', e => {
+  const v = e.target.closest?.('[data-view]');
+  if (!v) return;
+  e.preventDefault();
+  e.stopImmediatePropagation(); // the panel's own handlers (Save, Remove) do not run for View
+  const id = v.dataset.view;
+  // Close the panel so the viewer is on top.
+  document.querySelector('.cxp [data-x]')?.click();
   openCopy(id).then(ok => { if (!ok) note('That copy is gone from this device.'); })
     .catch(() => note('Could not open the saved copy.'));
 }, true);
