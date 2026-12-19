@@ -1,7 +1,7 @@
 // Offline support for the dashboard. Loaded first (see index.html), before extras.js and app.js.
 //  - registers the service worker (public/sw.js), which keeps the pages and code for use with no connection;
 //  - saves the last list of files, so the dashboard still shows it with no connection;
-//  - while offline, a file that is cached on this device opens from its saved copy.
+//  - while offline, a file that is cached on this device opens from its saved copy (comics open in the reader).
 import { api } from "../../js/api.js";
 
 const SHELL = 'synx-shell-v1', CACHE = 'synx-offline-v1', IDX_KEY = 'synx.cache.index', SNAP_KEY = 'synx.snapshot.v1';
@@ -105,7 +105,10 @@ document.addEventListener('click', e => {
   const ctl = e.target.closest('button,a,input,label');
   if (ctl && ctl !== el) return; // a control inside the row (Cache, menus) works as usual
   const id = String(el.dataset.open ?? el.dataset.id);
-  if (!cached()[id]) return; // not saved here: normal behaviour (it will say it needs a connection)
+  const entry = cached()[id];
+  if (!entry) return; // not saved here: normal behaviour (it will say it needs a connection)
+  // Comics open in the page reader, which reads the saved copy itself (see preview.js).
+  if (String(entry.x || '').toLowerCase() === 'cbz') return;
   e.preventDefault();
   e.stopImmediatePropagation();
   openCopy(id).then(ok => { if (!ok) note('That copy is gone from this device.'); })

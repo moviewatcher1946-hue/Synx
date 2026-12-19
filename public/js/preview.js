@@ -15,7 +15,7 @@ function fallback(f,why){
 export async function openPreview(f){
  const ext=String(f.ext||"").toLowerCase(),title=f.name+"."+f.ext;
  if(playable(ext))return (await import("./player.js")).openPlayer(f); // video and audio use the streaming player
- if(ext==="cbz")return openComic(f,title); // comic archives get the page reader
+ if(ext==="cbz")return openComic(await withLocal(f),title); // comic archives get the page reader, from the saved copy when there is one
  if(!f.parts&&["doc","docx","xls","xlsx","ppt","pptx","odt","ods","odp","rtf","pages","numbers","key"].includes(ext)||(!IMG[ext]&&ext!=="pdf"&&!TXT.has(ext)&&!f.parts)){
   const d=driveLink(f);return show(title,`<iframe class="pvframe" src="${d}" allow="autoplay"></iframe>`); // Google's own viewer
  }
@@ -29,6 +29,20 @@ export async function openPreview(f){
  }catch(e){fallback(f,e.message||"Could not load the preview.")}
 }
 
+// A comic with an offline copy on this device is read from that copy: it works with no connection, and needs no
+// Google Drive requests. Returns the file unchanged when there is no copy.
+async function withLocal(f){
+ try{
+  const idx=JSON.parse(localStorage.getItem("synx.cache.index")||"{}");
+  if(!idx[String(f.id)])return f;
+  const c=await caches.open("synx-offline-v1");
+  const r=await c.match(`/__synx_cache__/${encodeURIComponent(String(f.id))}`);
+  if(!r)return f;
+  const blob=await r.blob();
+  return {...f,bytes:blob.size,__local:blob};
+ }catch{return f}
+}
+
 // ---------- byte ranges from Google Drive ----------
 // A file can be split across several accounts ("parts"). A byte range is read from whichever parts it covers.
 const DRIVE="https://www.googleapis.com/drive/v3/files/";
@@ -38,7 +52,7 @@ async function accessToken(acc){
  const r=await api.token(acc);tok[acc]={t:r.accessToken,exp:Date.now()+r.expiresIn*1000};return r.accessToken;
 }
 const partsOf=file=>file.parts||[{acc:file.acc,id:file.id,bytes:file.bytes}];
-const sizeOf=file=>partsOf(file).reduce((s,p)=>s+(p.bytes??file.bytes),0);
+const sizeOf=file=>file.__local?file.__local.size:partsOf(file).reduce((s,p)=>s+(p.bytes??file.bytes),0);
 async function onePart(p,a,b){
  const r=await fetch(`${DRIVE}${encodeURIComponent(p.id)}?alt=media`,{headers:{Authorization:`Bearer ${await accessToken(p.acc)}`,Range:`bytes=${a}-${b}`}});
  if(r.status===206)return new Uint8Array(await r.arrayBuffer());
@@ -47,6 +61,7 @@ async function onePart(p,a,b){
 }
 // Bytes from..to (inclusive) of the whole file. Parts are read at the same time.
 async function rangeOf(file,from,to){
+ if(file.__local)return new Uint8Array(await file.__local.slice(from,to+1).arrayBuffer()); // from the saved copy
  let base=0;const jobs=[];
  for(const p of partsOf(file)){
   const size=p.bytes??file.bytes;
