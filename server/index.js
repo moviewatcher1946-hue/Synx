@@ -1,6 +1,6 @@
 import express from "express";import compression from "compression";import fs from "node:fs";import path from "node:path";import {fileURLToPath} from "node:url";
 import {cfg} from "./config.js";import {authed,login} from "./middleware/auth.js";
-import auth from "./routes/auth.js";import accounts from "./routes/accounts.js";import files from "./routes/files.js";import upload from "./routes/upload.js";import assistant from "./routes/assistant.js";import views from "./routes/views.js";import music from "./routes/music.js";import library from "./routes/library.js";import playerProxy from "./routes/player.js";
+import auth from "./routes/auth.js";import accounts from "./routes/accounts.js";import files from "./routes/files.js";import upload from "./routes/upload.js";import assistant from "./routes/assistant.js";import views from "./routes/views.js";import music from "./routes/music.js";import library from "./routes/library.js";import hiddenItems from "./routes/hidden.js";import playerProxy from "./routes/player.js";
 const pub=path.join(path.dirname(fileURLToPath(import.meta.url)),"../public");
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // Public pages are filled from environment settings once at startup.
@@ -18,7 +18,7 @@ app.use((req,res,next)=>{res.set({
 app.use(express.json({limit:"20kb"}));
 // Renew the sign-in cookie on every visit, so a regular user never has to sign in again.
 app.use((req,res,next)=>{if(authed(req))login(res);next()});
-app.use("/api",auth,accounts,files,upload,assistant,views,music,library);
+app.use("/api",auth,accounts,files,upload,assistant,views,music,library,hiddenItems);
 // The Spotimix player, served from this same site so one sign-in works for it.
 app.use("/player",playerProxy);
 // "/" is public: signed-out visitors see the landing page; signed-in users get the dashboard (public/host).
