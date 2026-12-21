@@ -1,6 +1,6 @@
 import express from "express";import compression from "compression";import fs from "node:fs";import path from "node:path";import {fileURLToPath} from "node:url";
 import {cfg} from "./config.js";import {authed,login} from "./middleware/auth.js";
-import auth from "./routes/auth.js";import accounts from "./routes/accounts.js";import files from "./routes/files.js";import upload from "./routes/upload.js";import assistant from "./routes/assistant.js";import views from "./routes/views.js";
+import auth from "./routes/auth.js";import accounts from "./routes/accounts.js";import files from "./routes/files.js";import upload from "./routes/upload.js";import assistant from "./routes/assistant.js";import views from "./routes/views.js";import music from "./routes/music.js";
 const pub=path.join(path.dirname(fileURLToPath(import.meta.url)),"../public");
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // Public pages are filled from environment settings once at startup.
@@ -18,7 +18,7 @@ app.use((req,res,next)=>{res.set({
 app.use(express.json({limit:"20kb"}));
 // Renew the sign-in cookie on every visit, so a regular user never has to sign in again.
 app.use((req,res,next)=>{if(authed(req))login(res);next()});
-app.use("/api",auth,accounts,files,upload,assistant,views);
+app.use("/api",auth,accounts,files,upload,assistant,views,music);
 // "/" is public: signed-out visitors see the landing page; signed-in users get the dashboard (public/host).
 app.get(["/","/index.html"],(req,res)=>authed(req)?res.sendFile(path.join(pub,"host/index.html")):res.type("html").send(PAGE["home.html"])); // dashboard loads straight away; data needs sign-in
 // The older main page (public/index.html) stays available at /classic for its extra features (video, assistant, share, trash).
