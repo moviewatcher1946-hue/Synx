@@ -1,12 +1,13 @@
 import * as keys from "../services/keys.js";
+import * as store from "../services/store.js";
+import {authed} from "./auth.js";
+import {cfg} from "../config.js";
 
-// The player's sites. Only these origins may use a music key. Set PLAYER_ORIGIN to a comma-separated list,
-// for example "https://spotimix.ddns.net,https://your-player.onrender.com".
-export const PLAYER_ORIGINS=(process.env.PLAYER_ORIGIN||"https://spotimix.ddns.net")
- .split(",").map(s=>s.trim()).filter(Boolean);
+// The player's sites that may use a music key from their own domain. Usually empty now that the player is served from Synx.
+export const PLAYER_ORIGINS=(process.env.PLAYER_ORIGIN||"").split(",").map(s=>s.trim()).filter(Boolean);
 const allowed=origin=>!!origin&&PLAYER_ORIGINS.includes(origin);
 
-// Lets the player's browser call the music routes. Other origins get no CORS headers.
+// Lets a player on another site call the music routes. Other origins get no CORS headers.
 export const playerCors=(req,res,next)=>{
  const origin=req.get("Origin");
  if(!allowed(origin))return next();
@@ -22,8 +23,34 @@ export const playerCors=(req,res,next)=>{
  next();
 };
 
-// A music key must come from a player origin, must be valid and not revoked, and must have the permission the route needs.
-// The Origin header is set by browsers, so it blocks other websites, not scripts. The key is the real credential.
+// Music routes accept one of two things:
+//  1. A music key from one of the allowed player sites.
+//  2. Your Synx sign-in, when the request comes from Synx itself (the /player page on this domain). This is the owner's drive.
+export const requireMusicAccess=perm=>async(req,res,next)=>{
+ try{
+  const origin=req.get("Origin");
+  const m=/^Bearer (sk_[A-Za-z0-9_-]+)$/.exec(req.get("Authorization")||"");
+  if(m){
+   if(!allowed(origin))return res.status(403).json({error:"This site may not use Synx keys"});
+   const key=await keys.findKey(m[1]);
+   if(!key||key.revoked)return res.status(401).json({error:"Key not valid"});
+   if(perm==="send"&&key.perm!=="send")return res.status(403).json({error:"This key can only read"});
+   req.key=key;
+   return next();
+  }
+  if(authed(req)&&(!origin||origin===cfg.origin)){
+   const all=await store.list();
+   const wanted=req.query.account||all[0]?.k;
+   const acc=all.find(a=>a.k===wanted);
+   if(!acc)return res.status(400).json({error:"Connect a Google account in Synx first."});
+   req.key={id:`owner:${acc.k}`,account:acc.k,perm:"send",revoked:false,owner:true};
+   return next();
+  }
+  return res.status(401).json({error:"Sign in to Synx, or send a music key."});
+ }catch(e){res.status(e.status||502).json({error:e.message})}
+};
+
+// Key-only check, kept for anything that must accept keys and nothing else.
 export const requireKey=perm=>async(req,res,next)=>{
  try{
   if(!allowed(req.get("Origin")))return res.status(403).json({error:"This site may not use Synx keys"});
