@@ -1,0 +1,177 @@
+// Music routes for the player. Key management needs you signed in to Synx. Song, playlist, and upload routes need a music key.
+import {Router} from "express";
+import express from "express";
+import crypto from "node:crypto";
+import path from "node:path";
+import {Readable} from "node:stream";
+import {cfg} from "../config.js";
+import {requireAuth,eq} from "../middleware/auth.js";
+import {requireKey,playerCors} from "../middleware/keyAuth.js";
+import * as keys from "../services/keys.js";
+import * as store from "../services/store.js";
+import * as G from "../services/google.js";
+import * as folders from "../services/folders.js";
+
+const r=Router();
+const DRIVE="https://www.googleapis.com/drive/v3";
+const UPLOAD="https://www.googleapis.com/upload/drive/v3";
+const AUDIO={".mp3":"audio/mpeg",".flac":"audio/flac",".wav":"audio/wav",".ogg":"audio/ogg",".m4a":"audio/mp4",".aac":"audio/aac"};
+const MAX_FILE=50*2**20;   // one upload: 50 MB
+const DAILY_CAP=500*2**20; // per key, per UTC day
+const LINK_MS=5*60*1000;   // play links last five minutes
+const PLAYLIST_FILE="synx-playlists.json";
+
+r.use(playerCors);
+
+const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(e=>{if(!res.headersSent)res.status(e.status||502).json({error:e.message})});
+const esc=s=>String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+const boundary=()=>"synx"+crypto.randomBytes(12).toString("hex");
+const httpError=(status,message)=>Object.assign(new Error(message),{status});
+
+async function accountFor(key){
+ const a=await store.get(key.account);
+ if(!a)throw httpError(404,"This key's drive is no longer connected");
+ return a;
+}
+async function tokenFor(a){return (await G.accessToken(a)).token}
+async function driveFile(a,id,fields){
+ const res=await fetch(`${DRIVE}/files/${encodeURIComponent(id)}?fields=${fields}`,{headers:{Authorization:"Bearer "+await tokenFor(a)}});
+ if(res.status===404)throw httpError(404,"Not found");
+ if(!res.ok)throw new Error(`Drive ${res.status}`);
+ return res.json();
+}
+const isAudio=f=>f.mimeType?.startsWith("audio/")||Object.keys(AUDIO).some(e=>f.name?.toLowerCase().endsWith(e));
+const sign=(id,exp,kid)=>crypto.createHmac("sha256",cfg.secret).update(`${id}.${exp}.${kid}`).digest("base64url");
+function playLink(id,kid){
+ const exp=Date.now()+LINK_MS;
+ return {url:`${cfg.origin}/api/music/play/${encodeURIComponent(id)}?exp=${exp}&kid=${encodeURIComponent(kid)}&sig=${sign(id,exp,kid)}`,expires:exp};
+}
+
+// ---- Key management (you, signed in to Synx) ----
+r.post("/keys",requireAuth,wrap(async(req,res)=>{
+ const {label,permission,account}=req.body||{};
+ if(typeof label!=="string"||!label.trim()||label.trim().length>60)return res.status(400).json({error:"Name the key (up to 60 characters)."});
+ if(!["read","send"].includes(permission))return res.status(400).json({error:"Permission must be read or send."});
+ if(typeof account!=="string"||!(await store.get(account)))return res.status(400).json({error:"Pick a connected Google account."});
+ const {secret,key}=await keys.createKey({label:label.trim(),perm:permission,account});
+ res.status(201).json({secret,key}); // the secret is shown once; only its hash is stored
+}));
+r.get("/keys",requireAuth,wrap(async(req,res)=>res.json({keys:await keys.listKeys()})));
+r.delete("/keys/:id",requireAuth,wrap(async(req,res)=>{
+ if(!(await keys.revokeKey(req.params.id)))return res.status(404).json({error:"No such key"});
+ res.json({ok:true});
+}));
+
+// ---- Songs (read key) ----
+r.get("/music/songs",requireKey("read"),wrap(async(req,res)=>{
+ const a=await accountFor(req.key);
+ const names=Object.keys(AUDIO).map(e=>`name contains '${esc(e)}'`).join(" or ");
+ const files=await G.listQ(a,`trashed=false and 'me' in owners and mimeType!='application/vnd.google-apps.folder' and (mimeType contains 'audio/' or ${names})`,"id,name,size,mimeType,modifiedTime");
+ res.json({songs:files.map(f=>({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,modified:f.modifiedTime}))});
+}));
+
+r.get("/music/songs/:id/link",requireKey("read"),wrap(async(req,res)=>{
+ const a=await accountFor(req.key);
+ const f=await driveFile(a,req.params.id,"id,name,mimeType");
+ if(!isAudio(f))throw httpError(404,"Not a song");
+ res.json(playLink(f.id,req.key.id));
+}));
+
+r.get("/music/songs/:id/cover",requireKey("read"),wrap(async(req,res)=>{
+ const a=await accountFor(req.key);
+ const song=await driveFile(a,req.params.id,"id,parents");
+ const parent=song.parents?.[0];
+ const images=parent?await G.listQ(a,`trashed=false and '${esc(parent)}' in parents and mimeType contains 'image/'`,"id,name,mimeType"):[];
+ const cover=images.find(i=>/cover|front|folder|album/i.test(i.name))||images[0];
+ if(!cover)return res.status(404).json({error:"No cover image in this folder"});
+ res.json({...playLink(cover.id,req.key.id),type:cover.mimeType});
+}));
+
+// ---- Playing (signed link from above, so <audio> and <img> can load it without a key header) ----
+r.get("/music/play/:id",wrap(async(req,res)=>{
+ const exp=Number(req.query.exp),kid=String(req.query.kid||""),sig=String(req.query.sig||"");
+ if(!exp||exp<Date.now()||!eq(sig,sign(req.params.id,exp,kid)))return res.status(403).json({error:"This link has expired"});
+ const key=await keys.getKey(kid);
+ if(!key||key.revoked)return res.status(403).json({error:"This link has expired"});
+ const a=await accountFor(key);
+ const up=await fetch(`${DRIVE}/files/${encodeURIComponent(req.params.id)}?alt=media`,{headers:{Authorization:"Bearer "+await tokenFor(a),...(req.headers.range?{Range:req.headers.range}:{})}});
+ if(!up.ok&&up.status!==206)return res.status(up.status===404?404:502).end();
+ res.status(up.status);
+ for(const h of ["content-type","content-length","content-range","accept-ranges"]){const v=up.headers.get(h);if(v)res.set(h,v)}
+ res.set("Cache-Control","private, no-store");
+ req.on("close",()=>up.body?.cancel().catch(()=>{}));
+ Readable.fromWeb(up.body).on("error",()=>res.destroy()).pipe(res);
+}));
+
+// ---- Playlists (one file in the drive). Reading needs a read key; saving needs a send key. ----
+async function playlistFile(a){
+ const [f]=await G.listQ(a,`trashed=false and name='${PLAYLIST_FILE}' and 'me' in owners`,"id");
+ return f||null;
+}
+r.get("/music/playlists",requireKey("read"),wrap(async(req,res)=>{
+ const a=await accountFor(req.key);
+ const f=await playlistFile(a);
+ if(!f)return res.json({playlists:[]});
+ const body=await fetch(`${DRIVE}/files/${f.id}?alt=media`,{headers:{Authorization:"Bearer "+await tokenFor(a)}});
+ if(!body.ok)throw new Error(`Drive ${body.status}`);
+ res.json(await body.json());
+}));
+const playlistsOk=p=>p&&Array.isArray(p.playlists)&&p.playlists.length<=100&&p.playlists.every(x=>x&&typeof x.id==="string"&&x.id.length<=64&&typeof x.name==="string"&&x.name.length<=100&&Array.isArray(x.songs)&&x.songs.length<=500&&x.songs.every(s=>typeof s==="string"&&s.length<=200));
+r.put("/music/playlists",requireKey("send"),wrap(async(req,res)=>{
+ if(!playlistsOk(req.body))return res.status(400).json({error:"Playlist data is not in the right shape"});
+ const a=await accountFor(req.key);
+ const t=await tokenFor(a);
+ const data=JSON.stringify({playlists:req.body.playlists});
+ const f=await playlistFile(a);
+ let up;
+ if(f){
+  up=await fetch(`${UPLOAD}/files/${f.id}?uploadType=media`,{method:"PATCH",headers:{Authorization:"Bearer "+t,"Content-Type":"application/json"},body:data});
+ }else{
+  const b=boundary();
+  const body=`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name:PLAYLIST_FILE,mimeType:"application/json"})}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${data}\r\n--${b}--`;
+  up=await fetch(`${UPLOAD}/files?uploadType=multipart`,{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":`multipart/related; boundary=${b}`},body});
+ }
+ if(!up.ok)throw new Error(`Drive ${up.status}`);
+ res.json({ok:true});
+}));
+
+// ---- Upload (send key). Audio only, checked by file header. Never overwrites or deletes. ----
+function looksLikeAudio(b){
+ if(b.length<12)return false;
+ const s=(o,n)=>b.toString("latin1",o,o+n);
+ if(s(0,3)==="ID3")return true;                                    // MP3 with tags
+ if(b[0]===0xff&&(b[1]&0xe0)===0xe0)return true;                   // MP3 or AAC frame
+ if(s(0,4)==="fLaC"||s(0,4)==="OggS")return true;                  // FLAC, Ogg
+ if(s(0,4)==="RIFF"&&s(8,4)==="WAVE")return true;                  // WAV
+ if(s(4,4)==="ftyp"&&["M4A ","M4B "].includes(s(8,4)))return true; // M4A
+ return false;
+}
+r.post("/music/upload",requireKey("send"),(req,res,next)=>{
+ const len=Number(req.headers["content-length"]);
+ if(!len)return res.status(411).json({error:"Send a Content-Length header"});
+ if(len>MAX_FILE)return res.status(413).json({error:"File is over the 50 MB limit"});
+ next();
+},express.raw({type:()=>true,limit:MAX_FILE}),wrap(async(req,res)=>{
+ const name=path.basename(String(req.query.name||"")).replace(/[\x00-\x1f\x7f\\/]/g,"").trim().slice(0,200);
+ const ext=path.extname(name).toLowerCase();
+ if(!name||!AUDIO[ext])return res.status(400).json({error:`Only audio files: ${Object.keys(AUDIO).join(", ")}`});
+ const buf=req.body;
+ if(!Buffer.isBuffer(buf)||!buf.length)return res.status(400).json({error:"Empty file"});
+ if(!looksLikeAudio(buf))return res.status(415).json({error:"This file is not audio"});
+ const a=await accountFor(req.key);
+ if(!(await keys.reserveUpload(req.key.id,buf.length,DAILY_CAP)))return res.status(429).json({error:"Daily upload limit reached for this key"});
+ try{
+  const parent=await folders.folderPath(a,["Music"]);
+  const existing=await G.listQ(a,`trashed=false and name='${esc(name)}' and '${esc(parent)}' in parents`,"id");
+  if(existing.length){await keys.releaseUpload(req.key.id,buf.length);return res.status(409).json({error:"A file with this name already exists"})}
+  const t=await tokenFor(a),b=boundary();
+  const head=Buffer.from(`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name,parents:[parent]})}\r\n--${b}\r\nContent-Type: ${AUDIO[ext]}\r\n\r\n`);
+  const tail=Buffer.from(`\r\n--${b}--`);
+  const up=await fetch(`${UPLOAD}/files?uploadType=multipart&fields=id,name`,{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":`multipart/related; boundary=${b}`},body:Buffer.concat([head,buf,tail])});
+  if(!up.ok)throw new Error(`Drive ${up.status}`);
+  const f=await up.json();
+  res.status(201).json({id:f.id,name:f.name,size:buf.length});
+ }catch(e){await keys.releaseUpload(req.key.id,buf.length);throw e}
+}));
+
+export default r;
