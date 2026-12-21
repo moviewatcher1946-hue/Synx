@@ -18,8 +18,8 @@ const UPLOAD="https://www.googleapis.com/upload/drive/v3";
 const AUDIO={".mp3":"audio/mpeg",".flac":"audio/flac",".wav":"audio/wav",".ogg":"audio/ogg",".m4a":"audio/mp4",".aac":"audio/aac"};
 const MAX_FILE=50*2**20;   // one upload: 50 MB
 const DAILY_CAP=500*2**20; // per key, per UTC day
-const LINK_MS=5*60*1000;   // play links last five minutes
 const PLAYLIST_FILE="synx-playlists.json";
+const CACHE_30_DAYS="private, max-age=2592000, immutable";
 
 r.use(playerCors);
 
@@ -41,11 +41,11 @@ async function driveFile(a,id,fields){
  return res.json();
 }
 const isAudio=f=>f.mimeType?.startsWith("audio/")||Object.keys(AUDIO).some(e=>f.name?.toLowerCase().endsWith(e));
-const sign=(id,exp,kid)=>crypto.createHmac("sha256",cfg.secret).update(`${id}.${exp}.${kid}`).digest("base64url");
-function playLink(id,kid){
- const exp=Date.now()+LINK_MS;
- return {url:`${cfg.origin}/api/music/play/${encodeURIComponent(id)}?exp=${exp}&kid=${encodeURIComponent(kid)}&sig=${sign(id,exp,kid)}`,expires:exp};
-}
+
+// Links are stable for a given file and key, so the browser can reuse its cached copy.
+// Access still ends when the key is revoked, because the play route checks the key on every request.
+const sign=(id,kid)=>crypto.createHmac("sha256",cfg.secret).update(`${id}.${kid}`).digest("base64url");
+const playUrl=(id,kid)=>`${cfg.origin}/api/music/play/${encodeURIComponent(id)}?kid=${encodeURIComponent(kid)}&sig=${sign(id,kid)}`;
 
 // ---- Key management (you, signed in to Synx) ----
 r.post("/keys",requireAuth,wrap(async(req,res)=>{
@@ -74,7 +74,7 @@ r.get("/music/songs/:id/link",requireKey("read"),wrap(async(req,res)=>{
  const a=await accountFor(req.key);
  const f=await driveFile(a,req.params.id,"id,name,mimeType");
  if(!isAudio(f))throw httpError(404,"Not a song");
- res.json(playLink(f.id,req.key.id));
+ res.json({url:playUrl(f.id,req.key.id)});
 }));
 
 r.get("/music/songs/:id/cover",requireKey("read"),wrap(async(req,res)=>{
@@ -84,21 +84,24 @@ r.get("/music/songs/:id/cover",requireKey("read"),wrap(async(req,res)=>{
  const images=parent?await G.listQ(a,`trashed=false and '${esc(parent)}' in parents and mimeType contains 'image/'`,"id,name,mimeType"):[];
  const cover=images.find(i=>/cover|front|folder|album/i.test(i.name))||images[0];
  if(!cover)return res.status(404).json({error:"No cover image in this folder"});
- res.json({...playLink(cover.id,req.key.id),type:cover.mimeType});
+ res.json({url:playUrl(cover.id,req.key.id),type:cover.mimeType});
 }));
 
-// ---- Playing (signed link from above, so <audio> and <img> can load it without a key header) ----
+// ---- Playing. The browser caches each file. A repeat request sends a 304 and no audio. ----
 r.get("/music/play/:id",wrap(async(req,res)=>{
- const exp=Number(req.query.exp),kid=String(req.query.kid||""),sig=String(req.query.sig||"");
- if(!exp||exp<Date.now()||!eq(sig,sign(req.params.id,exp,kid)))return res.status(403).json({error:"This link has expired"});
+ const id=req.params.id,kid=String(req.query.kid||""),sig=String(req.query.sig||"");
+ if(!eq(sig,sign(id,kid)))return res.status(403).json({error:"Link not valid"});
  const key=await keys.getKey(kid);
- if(!key||key.revoked)return res.status(403).json({error:"This link has expired"});
+ if(!key||key.revoked)return res.status(403).json({error:"Link not valid"});
+ // Uploaded files are never changed in place, so one file id always means the same bytes.
+ const etag=`"${id}"`;
+ res.set({"Cache-Control":CACHE_30_DAYS,"ETag":etag,"Accept-Ranges":"bytes"});
+ if(req.get("If-None-Match")===etag)return res.status(304).end();
  const a=await accountFor(key);
- const up=await fetch(`${DRIVE}/files/${encodeURIComponent(req.params.id)}?alt=media`,{headers:{Authorization:"Bearer "+await tokenFor(a),...(req.headers.range?{Range:req.headers.range}:{})}});
+ const up=await fetch(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media`,{headers:{Authorization:"Bearer "+await tokenFor(a),...(req.headers.range?{Range:req.headers.range}:{})}});
  if(!up.ok&&up.status!==206)return res.status(up.status===404?404:502).end();
  res.status(up.status);
- for(const h of ["content-type","content-length","content-range","accept-ranges"]){const v=up.headers.get(h);if(v)res.set(h,v)}
- res.set("Cache-Control","private, no-store");
+ for(const h of ["content-type","content-length","content-range"]){const v=up.headers.get(h);if(v)res.set(h,v)}
  req.on("close",()=>up.body?.cancel().catch(()=>{}));
  Readable.fromWeb(up.body).on("error",()=>res.destroy()).pipe(res);
 }));
@@ -114,6 +117,7 @@ r.get("/music/playlists",requireKey("read"),wrap(async(req,res)=>{
  if(!f)return res.json({playlists:[]});
  const body=await fetch(`${DRIVE}/files/${f.id}?alt=media`,{headers:{Authorization:"Bearer "+await tokenFor(a)}});
  if(!body.ok)throw new Error(`Drive ${body.status}`);
+ res.set("Cache-Control","no-store");
  res.json(await body.json());
 }));
 const playlistsOk=p=>p&&Array.isArray(p.playlists)&&p.playlists.length<=100&&p.playlists.every(x=>x&&typeof x.id==="string"&&x.id.length<=64&&typeof x.name==="string"&&x.name.length<=100&&Array.isArray(x.songs)&&x.songs.length<=500&&x.songs.every(s=>typeof s==="string"&&s.length<=200));
