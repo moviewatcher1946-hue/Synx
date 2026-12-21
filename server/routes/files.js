@@ -1,14 +1,16 @@
 import {Router} from "express";import {requireAuth} from "../middleware/auth.js";
 import * as G from "../services/google.js";import * as store from "../services/store.js";import {getOverview,clearOverview} from "../services/overviewCache.js";
-import {folderPaths} from "../services/overview.js";import {renameFile} from "../services/rename.js";
+import {folderPaths,hideRows} from "../services/overview.js";import * as hidden from "../services/hidden.js";import {renameFile} from "../services/rename.js";
 const GB=2**30;
 const r=Router();
 const ID=/^[A-Za-z0-9_-]{5,200}$/;
 const EMAIL=/^[^\s@]{1,64}@[^\s@]{1,255}\.[^\s@]{2,}$/;
 // Fast first paint: drives (usage) and folders only. No file listing, so it returns as soon as Drive answers for each drive.
+// Hidden folders are removed here too, so they never show in the quick list.
 r.get("/overview/quick",requireAuth,async(req,res)=>{try{
  const accs=await store.list();
- const rows=(await Promise.all(accs.map(async a=>{try{const [q,ds]=await Promise.all([G.quota(a),G.folders(a)]);return {a,q,ds}}catch{return null}}))).filter(Boolean);
+ let rows=(await Promise.all(accs.map(async a=>{try{const [q,ds]=await Promise.all([G.quota(a),G.folders(a)]);return {a,q,ds}}catch{return null}}))).filter(Boolean);
+ rows=hideRows(rows,await hidden.hiddenSet());
  const {folders}=folderPaths(rows.map(x=>({a:x.a,ds:x.ds})));
  const accounts=rows.map(({a,q})=>({k:a.k,n:a.n,c:a.c,icon:a.icon||null,u:q.used/GB,limit:q.limit/GB,cnt:0}));
  res.set("Cache-Control","no-store").json({accounts,folders,files:[],types:[],quick:true});
