@@ -1,7 +1,7 @@
 // Library: songs grouped into albums and artists by folder. Layout in your drive:
 //   Music/<Artist>/<Album>/<song>.mp3   (artist is optional: Music/<Album>/<song>.mp3 works too)
 import {Router} from "express";
-import {requireKey,playerCors} from "../middleware/keyAuth.js";
+import {requireMusicAccess,playerCors} from "../middleware/keyAuth.js";
 import * as store from "../services/store.js";
 import * as G from "../services/google.js";
 
@@ -13,9 +13,9 @@ r.use(playerCors);
 
 const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(e=>{if(!res.headersSent)res.status(502).json({error:e.message})});
 
-r.get("/music/library",requireKey("read"),wrap(async(req,res)=>{
+r.get("/music/library",requireMusicAccess("read"),wrap(async(req,res)=>{
  const a=await store.get(req.key.account);
- if(!a)return res.status(404).json({error:"This key's drive is no longer connected"});
+ if(!a)return res.status(404).json({error:"This drive is no longer connected"});
 
  const [music]=await G.listQ(a,`${OWN} and mimeType='application/vnd.google-apps.folder' and name='Music' and 'root' in parents`,"id,name");
  if(!music)return res.json({albums:[],artists:[]});

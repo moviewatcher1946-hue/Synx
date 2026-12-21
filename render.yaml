@@ -17,7 +17,7 @@ services:
         value: production
       - key: APP_ORIGIN
         sync: false
-      - key: PLAYER_ORIGIN # the player's web address, for example https://your-player.onrender.com (comma-separate more than one)
+      - key: PLAYER_UPSTREAM # the Spotimix player's Render address, for example https://spotimix-player.onrender.com. Synx serves it at /player.
         sync: false
       - key: SESSION_SECRET
         generateValue: true

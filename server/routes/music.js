@@ -1,4 +1,4 @@
-// Music routes for the player. Key management needs you signed in to Synx. Song, playlist, and upload routes need a music key.
+// Music routes for the player. Key management needs you signed in to Synx. Song, playlist, and upload routes accept a music key or your Synx sign-in.
 import {Router} from "express";
 import express from "express";
 import crypto from "node:crypto";
@@ -6,7 +6,7 @@ import path from "node:path";
 import {Readable} from "node:stream";
 import {cfg} from "../config.js";
 import {requireAuth,eq} from "../middleware/auth.js";
-import {requireKey,playerCors} from "../middleware/keyAuth.js";
+import {requireMusicAccess,playerCors} from "../middleware/keyAuth.js";
 import * as keys from "../services/keys.js";
 import * as store from "../services/store.js";
 import * as G from "../services/google.js";
@@ -30,7 +30,7 @@ const httpError=(status,message)=>Object.assign(new Error(message),{status});
 
 async function accountFor(key){
  const a=await store.get(key.account);
- if(!a)throw httpError(404,"This key's drive is no longer connected");
+ if(!a)throw httpError(404,"This drive is no longer connected");
  return a;
 }
 async function tokenFor(a){return (await G.accessToken(a)).token}
@@ -62,22 +62,22 @@ r.delete("/keys/:id",requireAuth,wrap(async(req,res)=>{
  res.json({ok:true});
 }));
 
-// ---- Songs (read key) ----
-r.get("/music/songs",requireKey("read"),wrap(async(req,res)=>{
+// ---- Songs (read) ----
+r.get("/music/songs",requireMusicAccess("read"),wrap(async(req,res)=>{
  const a=await accountFor(req.key);
  const names=Object.keys(AUDIO).map(e=>`name contains '${esc(e)}'`).join(" or ");
  const files=await G.listQ(a,`trashed=false and 'me' in owners and mimeType!='application/vnd.google-apps.folder' and (mimeType contains 'audio/' or ${names})`,"id,name,size,mimeType,modifiedTime");
  res.json({songs:files.map(f=>({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,modified:f.modifiedTime}))});
 }));
 
-r.get("/music/songs/:id/link",requireKey("read"),wrap(async(req,res)=>{
+r.get("/music/songs/:id/link",requireMusicAccess("read"),wrap(async(req,res)=>{
  const a=await accountFor(req.key);
  const f=await driveFile(a,req.params.id,"id,name,mimeType");
  if(!isAudio(f))throw httpError(404,"Not a song");
  res.json({url:playUrl(f.id,req.key.id)});
 }));
 
-r.get("/music/songs/:id/cover",requireKey("read"),wrap(async(req,res)=>{
+r.get("/music/songs/:id/cover",requireMusicAccess("read"),wrap(async(req,res)=>{
  const a=await accountFor(req.key);
  const song=await driveFile(a,req.params.id,"id,parents");
  const parent=song.parents?.[0];
@@ -91,7 +91,8 @@ r.get("/music/songs/:id/cover",requireKey("read"),wrap(async(req,res)=>{
 r.get("/music/play/:id",wrap(async(req,res)=>{
  const id=req.params.id,kid=String(req.query.kid||""),sig=String(req.query.sig||"");
  if(!eq(sig,sign(id,kid)))return res.status(403).json({error:"Link not valid"});
- const key=await keys.getKey(kid);
+ // Links made from your Synx sign-in carry "owner:<account>". Other links name a music key.
+ const key=kid.startsWith("owner:")?{id:kid,account:kid.slice(6),perm:"send",revoked:false}:await keys.getKey(kid);
  if(!key||key.revoked)return res.status(403).json({error:"Link not valid"});
  // Uploaded files are never changed in place, so one file id always means the same bytes.
  const etag=`"${id}"`;
@@ -106,12 +107,12 @@ r.get("/music/play/:id",wrap(async(req,res)=>{
  Readable.fromWeb(up.body).on("error",()=>res.destroy()).pipe(res);
 }));
 
-// ---- Playlists (one file in the drive). Reading needs a read key; saving needs a send key. ----
+// ---- Playlists (one file in the drive). Reading needs read access; saving needs send. ----
 async function playlistFile(a){
  const [f]=await G.listQ(a,`trashed=false and name='${PLAYLIST_FILE}' and 'me' in owners`,"id");
  return f||null;
 }
-r.get("/music/playlists",requireKey("read"),wrap(async(req,res)=>{
+r.get("/music/playlists",requireMusicAccess("read"),wrap(async(req,res)=>{
  const a=await accountFor(req.key);
  const f=await playlistFile(a);
  if(!f)return res.json({playlists:[]});
@@ -121,7 +122,7 @@ r.get("/music/playlists",requireKey("read"),wrap(async(req,res)=>{
  res.json(await body.json());
 }));
 const playlistsOk=p=>p&&Array.isArray(p.playlists)&&p.playlists.length<=100&&p.playlists.every(x=>x&&typeof x.id==="string"&&x.id.length<=64&&typeof x.name==="string"&&x.name.length<=100&&Array.isArray(x.songs)&&x.songs.length<=500&&x.songs.every(s=>typeof s==="string"&&s.length<=200));
-r.put("/music/playlists",requireKey("send"),wrap(async(req,res)=>{
+r.put("/music/playlists",requireMusicAccess("send"),wrap(async(req,res)=>{
  if(!playlistsOk(req.body))return res.status(400).json({error:"Playlist data is not in the right shape"});
  const a=await accountFor(req.key);
  const t=await tokenFor(a);
@@ -139,7 +140,7 @@ r.put("/music/playlists",requireKey("send"),wrap(async(req,res)=>{
  res.json({ok:true});
 }));
 
-// ---- Upload (send key). Audio only, checked by file header. Never overwrites or deletes. ----
+// ---- Upload (send). Audio only, checked by file header. Never overwrites or deletes. ----
 function looksLikeAudio(b){
  if(b.length<12)return false;
  const s=(o,n)=>b.toString("latin1",o,o+n);
@@ -150,7 +151,7 @@ function looksLikeAudio(b){
  if(s(4,4)==="ftyp"&&["M4A ","M4B "].includes(s(8,4)))return true; // M4A
  return false;
 }
-r.post("/music/upload",requireKey("send"),(req,res,next)=>{
+r.post("/music/upload",requireMusicAccess("send"),(req,res,next)=>{
  const len=Number(req.headers["content-length"]);
  if(!len)return res.status(411).json({error:"Send a Content-Length header"});
  if(len>MAX_FILE)return res.status(413).json({error:"File is over the 50 MB limit"});
