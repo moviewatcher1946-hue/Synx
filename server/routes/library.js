@@ -5,6 +5,15 @@ import {requireMusicAccess,playerCors} from "../middleware/keyAuth.js";
 import * as store from "../services/store.js";
 import * as G from "../services/google.js";
 import {artUrl} from "../services/art.js";
+import {durationsFor} from "../services/duration.js";
+
+const DRIVE="https://www.googleapis.com/drive/v3";
+async function rangeOf(a,id,range){
+ const t=(await G.accessToken(a)).token;
+ const up=await fetch(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media`,{headers:{Authorization:"Bearer "+t,Range:range}});
+ if(!up.ok&&up.status!==206)return Buffer.alloc(0);
+ return Buffer.from(await up.arrayBuffer());
+}
 
 const r=Router();
 const AUDIO_EXT=[".mp3",".flac",".wav",".ogg",".m4a",".aac"];
@@ -37,12 +46,13 @@ r.get("/music/library",requireMusicAccess("read"),wrap(async(req,res)=>{
  // Songs go into the album of the folder they sit in. Only songs uploaded from Spotimix are listed.
  const names=AUDIO_EXT.map(e=>`name contains '${e}'`).join(" or ");
  const files=await G.listQ(a,`${OWN} and appProperties has { key='source' and value='spotimix' } and mimeType!='application/vnd.google-apps.folder' and (mimeType contains 'audio/' or ${names})`,"id,name,size,mimeType,parents");
+ const dur=await durationsFor((id,range)=>rangeOf(a,id,range),files);
  const albums=new Map();
  for(const f of files){
   const folder=(f.parents||[]).find(p=>info.has(p));
   if(!folder)continue;
   if(!albums.has(folder)){const i=info.get(folder);albums.set(folder,{id:folder,name:i.name,artist:i.artist,songs:[]})}
-  albums.get(folder).songs.push({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,art:artUrl(f.id,req.key.id)});
+  albums.get(folder).songs.push({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,art:artUrl(f.id,req.key.id),duration:dur[f.id]??null});
  }
 
  const list=[...albums.values()]

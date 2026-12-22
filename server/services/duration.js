@@ -1,0 +1,93 @@
+// Song length in seconds, read from the file's own header. Only the start of the file is needed
+// (plus the end for an M4A whose header sits at the end). Returns null when it cannot tell.
+const MP3_BR1=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320];
+const MP3_BR2=[0,8,16,24,32,40,48,56,64,80,96,112,128,144,160];
+const MP3_SR={3:[44100,48000,32000],2:[22050,24000,16000],0:[11025,12000,8000]};
+const syncsafe=(b,o)=>((b[o]&0x7f)<<21)|((b[o+1]&0x7f)<<14)|((b[o+2]&0x7f)<<7)|(b[o+3]&0x7f);
+
+function flac(b){
+ if(b.toString("latin1",0,4)!=="fLaC")return null;
+ const sr=(b[18]<<12)|(b[19]<<4)|(b[20]>>4);
+ const total=(b[21]&0x0f)*2**32+b.readUInt32BE(22);
+ return sr&&total?total/sr:null;
+}
+
+function wav(b){
+ if(b.toString("latin1",0,4)!=="RIFF"||b.toString("latin1",8,12)!=="WAVE")return null;
+ let p=12,byteRate=0,dataSize=0;
+ while(p+8<=b.length){
+  const id=b.toString("latin1",p,p+4),sz=b.readUInt32LE(p+4);
+  if(id==="fmt ")byteRate=b.readUInt32LE(p+16);
+  if(id==="data"){dataSize=sz;break}
+  p+=8+sz+(sz&1);
+ }
+ return byteRate&&dataSize?dataSize/byteRate:null;
+}
+
+function mp4(b){
+ const i=b.indexOf("mvhd",0,"latin1");
+ if(i<4)return null;
+ const v=b[i+4];
+ const ts=v===1?b.readUInt32BE(i+24):b.readUInt32BE(i+16);
+ const dur=v===1?Number(b.readBigUInt64BE(i+28)):b.readUInt32BE(i+20);
+ return ts&&dur?dur/ts:null;
+}
+
+function mp3(b,size){
+ let start=0;
+ if(b.toString("latin1",0,3)==="ID3")start=10+syncsafe(b,6);
+ for(let i=start;i+4<b.length;i++){
+  if(b[i]!==0xff||(b[i+1]&0xe0)!==0xe0)continue;
+  const ver=(b[i+1]>>3)&3,layer=(b[i+1]>>1)&3;
+  if(layer!==1||ver===1)continue; // MP3 (Layer III) only
+  const bi=b[i+2]>>4,si=(b[i+2]>>2)&3;
+  if(bi===0||bi===15||si===3)continue;
+  const sr=MP3_SR[ver][si];
+  const mpeg1=ver===3;
+  const br=(mpeg1?MP3_BR1:MP3_BR2)[bi]*1000;
+  const spf=mpeg1?1152:576;
+  // Variable-bitrate files carry a Xing or Info header with the exact frame count.
+  const near=b.subarray(i,Math.min(b.length,i+200));
+  let t=near.indexOf("Xing");
+  if(t<0)t=near.indexOf("Info");
+  if(t>=0&&t+12<=near.length){const flags=near.readUInt32BE(t+4);if(flags&1)return near.readUInt32BE(t+8)*spf/sr}
+  // Constant bitrate: the audio size divided by the bitrate.
+  const audioBytes=(size||0)-start;
+  return audioBytes>0?audioBytes*8/br:null;
+ }
+ return null;
+}
+
+// buf: the start of the file (and, for M4A, possibly the end). size: the whole file's size in bytes.
+export function durationOf(buf,size){
+ try{
+  let s=null;
+  if(buf.toString("latin1",0,4)==="fLaC")s=flac(buf);
+  else if(buf.toString("latin1",0,4)==="RIFF")s=wav(buf);
+  else if(buf.toString("latin1",4,8)==="ftyp"||buf.indexOf("mvhd",0,"latin1")>=0)s=mp4(buf);
+  else s=mp3(buf,size);
+  return s&&isFinite(s)&&s>0?Math.round(s*1000)/1000:null;
+ }catch{return null}
+}
+
+// Lengths for many songs at once. rangeFn(id, range) returns the bytes of that range of a file.
+// Results are cached per file id, and at most 6 files are read at a time.
+const cache=new Map();
+const MAX=5000;
+export async function durationsFor(rangeFn,files){
+ const out={};
+ let i=0;
+ const one=async f=>{
+  if(cache.has(f.id))return cache.get(f.id);
+  const size=Number(f.size)||0;
+  const head=await rangeFn(f.id,"bytes=0-262143");
+  let d=durationOf(head,size);
+  if(d==null&&size>262144&&head.toString("latin1",4,8)==="ftyp")d=durationOf(await rangeFn(f.id,`bytes=${Math.max(0,size-524288)}-`),size);
+  if(cache.size>=MAX)cache.delete(cache.keys().next().value);
+  cache.set(f.id,d);
+  return d;
+ };
+ const worker=async()=>{while(i<files.length){const f=files[i++];try{out[f.id]=await one(f)}catch{out[f.id]=null}}};
+ await Promise.all(Array.from({length:6},worker));
+ return out;
+}

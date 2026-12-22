@@ -12,6 +12,7 @@ import * as store from "../services/store.js";
 import * as G from "../services/google.js";
 import * as folders from "../services/folders.js";
 import {artUrl,extractArt} from "../services/art.js";
+import {durationsFor} from "../services/duration.js";
 
 const r=Router();
 const DRIVE="https://www.googleapis.com/drive/v3";
@@ -41,6 +42,11 @@ async function driveFile(a,id,fields){
  if(!res.ok)throw new Error(`Drive ${res.status}`);
  return res.json();
 }
+async function rangeOf(a,id,range){
+ const up=await fetch(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media`,{headers:{Authorization:"Bearer "+await tokenFor(a),Range:range}});
+ if(!up.ok&&up.status!==206)return Buffer.alloc(0);
+ return Buffer.from(await up.arrayBuffer());
+}
 const isAudio=f=>f.mimeType?.startsWith("audio/")||Object.keys(AUDIO).some(e=>f.name?.toLowerCase().endsWith(e));
 
 // Links are stable for a given file and key, so the browser can reuse its cached copy.
@@ -68,7 +74,8 @@ r.get("/music/songs",requireMusicAccess("read"),wrap(async(req,res)=>{
  const a=await accountFor(req.key);
  const names=Object.keys(AUDIO).map(e=>`name contains '${esc(e)}'`).join(" or ");
  const files=await G.listQ(a,`trashed=false and 'me' in owners and appProperties has { key='source' and value='spotimix' } and mimeType!='application/vnd.google-apps.folder' and (mimeType contains 'audio/' or ${names})`,"id,name,size,mimeType,modifiedTime");
- res.json({songs:files.map(f=>({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,modified:f.modifiedTime,art:artUrl(f.id,req.key.id)}))});
+ const dur=await durationsFor((id,range)=>rangeOf(a,id,range),files);
+ res.json({songs:files.map(f=>({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,modified:f.modifiedTime,art:artUrl(f.id,req.key.id),duration:dur[f.id]??null}))});
 }));
 
 r.get("/music/songs/:id/link",requireMusicAccess("read"),wrap(async(req,res)=>{
