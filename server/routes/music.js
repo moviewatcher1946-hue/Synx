@@ -17,8 +17,8 @@ const r=Router();
 const DRIVE="https://www.googleapis.com/drive/v3";
 const UPLOAD="https://www.googleapis.com/upload/drive/v3";
 const AUDIO={".mp3":"audio/mpeg",".flac":"audio/flac",".wav":"audio/wav",".ogg":"audio/ogg",".m4a":"audio/mp4",".aac":"audio/aac"};
-const MAX_FILE=50*2**20;   // one upload: 50 MB
-const DAILY_CAP=500*2**20; // per key, per UTC day
+const MAX_FILE=Infinity;   // no size limit on one upload
+const DAILY_CAP=Infinity;  // no daily upload limit
 const PLAYLIST_FILE="synx-playlists.json";
 const CACHE_30_DAYS="private, max-age=2592000, immutable";
 
@@ -177,7 +177,6 @@ const folderParts=v=>String(v||"").split("/").map(x=>x.replace(/[\x00-\x1f\x7f\\
 r.post("/music/upload",requireMusicAccess("send"),(req,res,next)=>{
  const len=Number(req.headers["content-length"]);
  if(!len)return res.status(411).json({error:"Send a Content-Length header"});
- if(len>MAX_FILE)return res.status(413).json({error:"File is over the 50 MB limit"});
  next();
 },express.raw({type:()=>true,limit:MAX_FILE}),wrap(async(req,res)=>{
  const name=path.basename(String(req.query.name||"")).replace(/[\x00-\x1f\x7f\\/]/g,"").trim().slice(0,200);
@@ -187,11 +186,11 @@ r.post("/music/upload",requireMusicAccess("send"),(req,res,next)=>{
  if(!Buffer.isBuffer(buf)||!buf.length)return res.status(400).json({error:"Empty file"});
  if(!looksLikeAudio(buf))return res.status(415).json({error:"This file is not audio"});
  const a=await accountFor(req.key);
- if(!(await keys.reserveUpload(req.key.id,buf.length,DAILY_CAP)))return res.status(429).json({error:"Daily upload limit reached for this key"});
+ if(Number.isFinite(DAILY_CAP)&&!(await keys.reserveUpload(req.key.id,buf.length,DAILY_CAP)))return res.status(429).json({error:"Daily upload limit reached for this key"});
  try{
   const parent=await folders.folderPath(a,["Music",...folderParts(req.query.folder)]);
   const existing=await G.listQ(a,`trashed=false and name='${esc(name)}' and '${esc(parent)}' in parents`,"id");
-  if(existing.length){await keys.releaseUpload(req.key.id,buf.length);return res.status(409).json({error:"A file with this name already exists"})}
+  if(existing.length){if(Number.isFinite(DAILY_CAP))await keys.releaseUpload(req.key.id,buf.length);return res.status(409).json({error:"A file with this name already exists"})}
   const t=await tokenFor(a),b=boundary();
   const head=Buffer.from(`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name,parents:[parent]})}\r\n--${b}\r\nContent-Type: ${AUDIO[ext]}\r\n\r\n`);
   const tail=Buffer.from(`\r\n--${b}--`);
@@ -199,7 +198,7 @@ r.post("/music/upload",requireMusicAccess("send"),(req,res,next)=>{
   if(!up.ok)throw new Error(`Drive ${up.status}`);
   const f=await up.json();
   res.status(201).json({id:f.id,name:f.name,size:buf.length});
- }catch(e){await keys.releaseUpload(req.key.id,buf.length);throw e}
+ }catch(e){if(Number.isFinite(DAILY_CAP))await keys.releaseUpload(req.key.id,buf.length);throw e}
 }));
 
 export default r;
