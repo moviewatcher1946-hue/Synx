@@ -21,7 +21,9 @@ app.use((req,res,next)=>{if(authed(req))login(res);next()});
 // The player's CORS check runs first for the music routes, so the browser's preflight always gets its headers,
 // even before the other /api routers would answer.
 app.use("/api/music",playerCors);
-app.use("/api",auth,accounts,files,upload,assistant,views,music,library,hiddenItems);
+// The music routes come first under /api. Covers and songs are requested by the player's images and audio, which
+// carry no sign-in cookie, so they must not be stopped by the sign-in checks of the routers that follow.
+app.use("/api",music,auth,accounts,files,upload,assistant,views,library,hiddenItems);
 // The Spotimix player, served from this same site so one sign-in works for it.
 app.use("/player",playerProxy);
 // "/" is public: signed-out visitors see the landing page; signed-in users get the dashboard (public/host).
