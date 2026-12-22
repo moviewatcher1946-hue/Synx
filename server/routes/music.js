@@ -13,6 +13,7 @@ import * as G from "../services/google.js";
 import * as folders from "../services/folders.js";
 import {artUrl,extractArt} from "../services/art.js";
 import {durationsFor} from "../services/duration.js";
+import {loadMeta,markDirty} from "../services/meta.js";
 
 const r=Router();
 const DRIVE="https://www.googleapis.com/drive/v3";
@@ -74,7 +75,9 @@ r.get("/music/songs",requireMusicAccess("read"),wrap(async(req,res)=>{
  const a=await accountFor(req.key);
  const names=Object.keys(AUDIO).map(e=>`name contains '${esc(e)}'`).join(" or ");
  const files=await G.listQ(a,`trashed=false and 'me' in owners and appProperties has { key='source' and value='spotimix' } and mimeType!='application/vnd.google-apps.folder' and (mimeType contains 'audio/' or ${names})`,"id,name,size,mimeType,modifiedTime");
- const dur=await durationsFor((id,range)=>rangeOf(a,id,range),files);
+ const meta=await loadMeta(a);
+ const {out:dur,added}=await durationsFor((id,range)=>rangeOf(a,id,range),files,meta.durations);
+ if(added)markDirty(a);
  res.json({songs:files.map(f=>({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,modified:f.modifiedTime,art:artUrl(f.id,req.key.id),duration:dur[f.id]??null}))});
 }));
 
@@ -82,7 +85,11 @@ r.get("/music/songs/:id/link",requireMusicAccess("read"),wrap(async(req,res)=>{
  const a=await accountFor(req.key);
  const f=await driveFile(a,req.params.id,"id,name,mimeType");
  if(!isAudio(f))throw httpError(404,"Not a song");
- res.json({url:playUrl(f.id,req.key.id)});
+ // The browser streams the song straight from Google Drive, so Render does not carry the audio.
+ // The link holds a short-lived Drive access token (about an hour).
+ const {token,expiresIn}=await G.accessToken(a);
+ res.set("Cache-Control","no-store");
+ res.json({url:`${DRIVE}/files/${encodeURIComponent(f.id)}?alt=media&access_token=${encodeURIComponent(token)}`,expiresIn});
 }));
 
 // Cover art is read from inside the song file (its own tags), not from a separate image.
@@ -93,14 +100,20 @@ r.get("/music/songs/:id/cover",requireMusicAccess("read"),wrap(async(req,res)=>{
 // Art cache: each file's picture is read once, then kept (null = the file has no picture).
 const artCache=new Map();
 const ART_MAX=120*2**20;
-async function embeddedArt(a,id){
+async function embeddedArt(a,id,meta){
  if(artCache.has(id))return artCache.get(id);
- const up=await fetch(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media`,{headers:{Authorization:"Bearer "+await tokenFor(a)}});
- if(!up.ok)throw httpError(up.status===404?404:502,"Could not read the song");
- if(Number(up.headers.get("content-length")||0)>ART_MAX){up.body?.cancel().catch(()=>{});throw httpError(404,"Song too large to read its art")}
- const art=extractArt(Buffer.from(await up.arrayBuffer()));
+ // Covers sit near the start of a file, so read only the first 2 MB. MP4 files can keep theirs at the end.
+ const head=await rangeOf(a,id,"bytes=0-2097151");
+ let art=extractArt(head);
+ if(!art&&head.toString("latin1",4,8)==="ftyp"){
+  const up=await fetch(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media`,{headers:{Authorization:"Bearer "+await tokenFor(a)}});
+  if(up.ok&&Number(up.headers.get("content-length")||0)<=ART_MAX)art=extractArt(Buffer.from(await up.arrayBuffer()));
+  else up.body?.cancel().catch(()=>{});
+ }
  if(artCache.size>=300)artCache.delete(artCache.keys().next().value);
  artCache.set(id,art);
+ meta.art[id]=!!art; // remembered, so a song without a cover is never read again
+ markDirty(a);
  return art;
 }
 r.get("/music/art/:id",wrap(async(req,res)=>{
@@ -109,7 +122,9 @@ r.get("/music/art/:id",wrap(async(req,res)=>{
  const key=kid.startsWith("owner:")?{id:kid,account:kid.slice(6),perm:"send",revoked:false}:await keys.getKey(kid);
  if(!key||key.revoked)return res.status(403).json({error:"Link not valid"});
  const a=await accountFor(key);
- const art=await embeddedArt(a,id);
+ const meta=await loadMeta(a);
+ if(meta.art[id]===false)return res.status(404).end();
+ const art=await embeddedArt(a,id,meta);
  if(!art)return res.status(404).end();
  res.set({"Content-Type":art.mime,"Cache-Control":CACHE_30_DAYS,"ETag":`"art-${id}"`});
  res.end(art.data);

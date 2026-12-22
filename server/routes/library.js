@@ -6,6 +6,7 @@ import * as store from "../services/store.js";
 import * as G from "../services/google.js";
 import {artUrl} from "../services/art.js";
 import {durationsFor} from "../services/duration.js";
+import {loadMeta,markDirty} from "../services/meta.js";
 
 const DRIVE="https://www.googleapis.com/drive/v3";
 async function rangeOf(a,id,range){
@@ -46,7 +47,9 @@ r.get("/music/library",requireMusicAccess("read"),wrap(async(req,res)=>{
  // Songs go into the album of the folder they sit in. Only songs uploaded from Spotimix are listed.
  const names=AUDIO_EXT.map(e=>`name contains '${e}'`).join(" or ");
  const files=await G.listQ(a,`${OWN} and appProperties has { key='source' and value='spotimix' } and mimeType!='application/vnd.google-apps.folder' and (mimeType contains 'audio/' or ${names})`,"id,name,size,mimeType,parents");
- const dur=await durationsFor((id,range)=>rangeOf(a,id,range),files);
+ const meta=await loadMeta(a);
+ const {out:dur,added}=await durationsFor((id,range)=>rangeOf(a,id,range),files,meta.durations);
+ if(added)markDirty(a);
  const albums=new Map();
  for(const f of files){
   const folder=(f.parents||[]).find(p=>info.has(p));

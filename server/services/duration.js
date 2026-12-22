@@ -71,23 +71,27 @@ export function durationOf(buf,size){
 }
 
 // Lengths for many songs at once. rangeFn(id, range) returns the bytes of that range of a file.
-// Results are cached per file id, and at most 6 files are read at a time.
-const cache=new Map();
-const MAX=5000;
-export async function durationsFor(rangeFn,files){
+// known: lengths already saved, by file id. Only songs not in it are read, and the new lengths are added to it.
+// Returns the length of every song, and how many were newly read.
+export async function durationsFor(rangeFn,files,known){
  const out={};
+ let added=0;
+ const todo=files.filter(f=>!(f.id in known));
  let i=0;
- const one=async f=>{
-  if(cache.has(f.id))return cache.get(f.id);
-  const size=Number(f.size)||0;
-  const head=await rangeFn(f.id,"bytes=0-262143");
-  let d=durationOf(head,size);
-  if(d==null&&size>262144&&head.toString("latin1",4,8)==="ftyp")d=durationOf(await rangeFn(f.id,`bytes=${Math.max(0,size-524288)}-`),size);
-  if(cache.size>=MAX)cache.delete(cache.keys().next().value);
-  cache.set(f.id,d);
-  return d;
+ const worker=async()=>{
+  while(i<todo.length){
+   const f=todo[i++];
+   try{
+    const size=Number(f.size)||0;
+    const head=await rangeFn(f.id,"bytes=0-262143");
+    let d=durationOf(head,size);
+    if(d==null&&size>262144&&head.toString("latin1",4,8)==="ftyp")d=durationOf(await rangeFn(f.id,`bytes=${Math.max(0,size-524288)}-`),size);
+    known[f.id]=d;
+    added++;
+   }catch{} // not saved, so the next load tries again
+  }
  };
- const worker=async()=>{while(i<files.length){const f=files[i++];try{out[f.id]=await one(f)}catch{out[f.id]=null}}};
  await Promise.all(Array.from({length:6},worker));
- return out;
+ for(const f of files)if(f.id in known)out[f.id]=known[f.id];
+ return {out,added};
 }
