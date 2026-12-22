@@ -43,6 +43,8 @@ r.get("/music/library",requireMusicAccess("read"),wrap(async(req,res)=>{
   }
  };
  walk(music.id,1,null);
+ // Songs uploaded to a playlist with no album sit directly in Music. They are grouped as "Singles" so they still show here.
+ info.set(music.id,{name:"Singles",artist:null});
 
  // Songs go into the album of the folder they sit in. Only songs uploaded from Spotimix are listed.
  const names=AUDIO_EXT.map(e=>`name contains '${e}'`).join(" or ");
