@@ -142,7 +142,7 @@ r.get("/music/playlists",requireMusicAccess("read"),wrap(async(req,res)=>{
  res.set("Cache-Control","no-store");
  res.json(await body.json());
 }));
-const playlistsOk=p=>p&&Array.isArray(p.playlists)&&p.playlists.length<=100&&p.playlists.every(x=>x&&typeof x.id==="string"&&x.id.length<=64&&typeof x.name==="string"&&x.name.length<=100&&Array.isArray(x.songs)&&x.songs.length<=500&&x.songs.every(s=>typeof s==="string"&&s.length<=200));
+const playlistsOk=p=>p&&Array.isArray(p.playlists)&&p.playlists.length<=100&&p.playlists.every(x=>x&&typeof x.id==="string"&&x.id.length<=64&&typeof x.name==="string"&&x.name.length<=100&&Array.isArray(x.songs)&&x.songs.length<=5000&&x.songs.every(s=>typeof s==="string"&&s.length<=200));
 r.put("/music/playlists",requireMusicAccess("send"),wrap(async(req,res)=>{
  if(!playlistsOk(req.body))return res.status(400).json({error:"Playlist data is not in the right shape"});
  const a=await accountFor(req.key);

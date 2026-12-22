@@ -15,7 +15,7 @@ app.use(compression({filter:(req,res)=>!String(res.getHeader("Content-Type")||""
 app.use((req,res,next)=>{res.set({
  "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src https://drive.google.com blob:; connect-src 'self' https://www.googleapis.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
  "X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin"});next()});
-app.use(express.json({limit:"20kb"}));
+app.use(express.json({limit:"2mb"})); // playlists are saved as one request, so this must fit every playlist
 // Renew the sign-in cookie on every visit, so a regular user never has to sign in again.
 app.use((req,res,next)=>{if(authed(req))login(res);next()});
 app.use("/api",auth,accounts,files,upload,assistant,views,music,library,hiddenItems);
