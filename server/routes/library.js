@@ -4,6 +4,7 @@ import {Router} from "express";
 import {requireMusicAccess,playerCors} from "../middleware/keyAuth.js";
 import * as store from "../services/store.js";
 import * as G from "../services/google.js";
+import {artUrl} from "../services/art.js";
 
 const r=Router();
 const AUDIO_EXT=[".mp3",".flac",".wav",".ogg",".m4a",".aac"];
@@ -41,7 +42,7 @@ r.get("/music/library",requireMusicAccess("read"),wrap(async(req,res)=>{
   const folder=(f.parents||[]).find(p=>info.has(p));
   if(!folder)continue;
   if(!albums.has(folder)){const i=info.get(folder);albums.set(folder,{id:folder,name:i.name,artist:i.artist,songs:[]})}
-  albums.get(folder).songs.push({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType});
+  albums.get(folder).songs.push({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,art:artUrl(f.id,req.key.id)});
  }
 
  const list=[...albums.values()]

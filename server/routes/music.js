@@ -11,6 +11,7 @@ import * as keys from "../services/keys.js";
 import * as store from "../services/store.js";
 import * as G from "../services/google.js";
 import * as folders from "../services/folders.js";
+import {artUrl,extractArt} from "../services/art.js";
 
 const r=Router();
 const DRIVE="https://www.googleapis.com/drive/v3";
@@ -67,7 +68,7 @@ r.get("/music/songs",requireMusicAccess("read"),wrap(async(req,res)=>{
  const a=await accountFor(req.key);
  const names=Object.keys(AUDIO).map(e=>`name contains '${esc(e)}'`).join(" or ");
  const files=await G.listQ(a,`trashed=false and 'me' in owners and mimeType!='application/vnd.google-apps.folder' and (mimeType contains 'audio/' or ${names})`,"id,name,size,mimeType,modifiedTime");
- res.json({songs:files.map(f=>({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,modified:f.modifiedTime}))});
+ res.json({songs:files.map(f=>({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,modified:f.modifiedTime,art:artUrl(f.id,req.key.id)}))});
 }));
 
 r.get("/music/songs/:id/link",requireMusicAccess("read"),wrap(async(req,res)=>{
@@ -77,14 +78,34 @@ r.get("/music/songs/:id/link",requireMusicAccess("read"),wrap(async(req,res)=>{
  res.json({url:playUrl(f.id,req.key.id)});
 }));
 
+// Cover art is read from inside the song file (its own tags), not from a separate image.
 r.get("/music/songs/:id/cover",requireMusicAccess("read"),wrap(async(req,res)=>{
- const a=await accountFor(req.key);
- const song=await driveFile(a,req.params.id,"id,parents");
- const parent=song.parents?.[0];
- const images=parent?await G.listQ(a,`trashed=false and '${esc(parent)}' in parents and mimeType contains 'image/'`,"id,name,mimeType"):[];
- const cover=images.find(i=>/cover|front|folder|album/i.test(i.name))||images[0];
- if(!cover)return res.status(404).json({error:"No cover image in this folder"});
- res.json({url:playUrl(cover.id,req.key.id),type:cover.mimeType});
+ res.json({url:artUrl(req.params.id,req.key.id)});
+}));
+
+// Art cache: each file's picture is read once, then kept (null = the file has no picture).
+const artCache=new Map();
+const ART_MAX=120*2**20;
+async function embeddedArt(a,id){
+ if(artCache.has(id))return artCache.get(id);
+ const up=await fetch(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media`,{headers:{Authorization:"Bearer "+await tokenFor(a)}});
+ if(!up.ok)throw httpError(up.status===404?404:502,"Could not read the song");
+ if(Number(up.headers.get("content-length")||0)>ART_MAX){up.body?.cancel().catch(()=>{});throw httpError(404,"Song too large to read its art")}
+ const art=extractArt(Buffer.from(await up.arrayBuffer()));
+ if(artCache.size>=300)artCache.delete(artCache.keys().next().value);
+ artCache.set(id,art);
+ return art;
+}
+r.get("/music/art/:id",wrap(async(req,res)=>{
+ const id=req.params.id,kid=String(req.query.kid||""),sig=String(req.query.sig||"");
+ if(!eq(sig,sign(id,kid)))return res.status(403).json({error:"Link not valid"});
+ const key=kid.startsWith("owner:")?{id:kid,account:kid.slice(6),perm:"send",revoked:false}:await keys.getKey(kid);
+ if(!key||key.revoked)return res.status(403).json({error:"Link not valid"});
+ const a=await accountFor(key);
+ const art=await embeddedArt(a,id);
+ if(!art)return res.status(404).end();
+ res.set({"Content-Type":art.mime,"Cache-Control":CACHE_30_DAYS,"ETag":`"art-${id}"`});
+ res.end(art.data);
 }));
 
 // ---- Playing. The browser caches each file. A repeat request sends a 304 and no audio. ----
