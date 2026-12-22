@@ -1,6 +1,6 @@
 import express from "express";import compression from "compression";import fs from "node:fs";import path from "node:path";import {fileURLToPath} from "node:url";
 import {cfg} from "./config.js";import {authed,login} from "./middleware/auth.js";import {playerCors} from "./middleware/keyAuth.js";
-import auth from "./routes/auth.js";import accounts from "./routes/accounts.js";import files from "./routes/files.js";import upload from "./routes/upload.js";import assistant from "./routes/assistant.js";import views from "./routes/views.js";import music from "./routes/music.js";import plays from "./routes/plays.js";import library from "./routes/library.js";import hiddenItems from "./routes/hidden.js";import playerProxy from "./routes/player.js";
+import auth from "./routes/auth.js";import accounts from "./routes/accounts.js";import files from "./routes/files.js";import upload from "./routes/upload.js";import assistant from "./routes/assistant.js";import views from "./routes/views.js";import music from "./routes/music.js";import plays from "./routes/plays.js";import manage from "./routes/manage.js";import library from "./routes/library.js";import hiddenItems from "./routes/hidden.js";import playerProxy from "./routes/player.js";
 const pub=path.join(path.dirname(fileURLToPath(import.meta.url)),"../public");
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // Public pages are filled from environment settings once at startup.
@@ -23,7 +23,7 @@ app.use((req,res,next)=>{if(authed(req))login(res);next()});
 app.use("/api/music",playerCors);
 // The music routes come first under /api. Covers and songs are requested by the player's images and audio, which
 // carry no sign-in cookie, so they must not be stopped by the sign-in checks of the routers that follow.
-app.use("/api",music,plays,auth,accounts,files,upload,assistant,views,library,hiddenItems);
+app.use("/api",music,plays,manage,auth,accounts,files,upload,assistant,views,library,hiddenItems);
 // The Spotimix player, served from this same site so one sign-in works for it.
 app.use("/player",playerProxy);
 // "/" is public: signed-out visitors see the landing page; signed-in users get the dashboard (public/host).
