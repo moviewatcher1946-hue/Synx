@@ -8,11 +8,13 @@ export const PLAYER_ORIGINS=(process.env.PLAYER_ORIGIN||"").split(",").map(s=>s.
 const allowed=origin=>!!origin&&PLAYER_ORIGINS.includes(origin);
 
 // Lets a player on another site call the music routes. Other origins get no CORS headers.
+// Credentials are allowed too, because the player's requests can carry them. The origin is always one named exactly, never "*".
 export const playerCors=(req,res,next)=>{
  const origin=req.get("Origin");
  if(!allowed(origin))return next();
  res.set({
   "Access-Control-Allow-Origin":origin,
+  "Access-Control-Allow-Credentials":"true",
   "Access-Control-Allow-Methods":"GET, PUT, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":"Authorization, Content-Type",
   "Access-Control-Expose-Headers":"Content-Length, Content-Range, Accept-Ranges",
