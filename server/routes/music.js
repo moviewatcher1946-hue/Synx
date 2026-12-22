@@ -63,11 +63,11 @@ r.delete("/keys/:id",requireAuth,wrap(async(req,res)=>{
  res.json({ok:true});
 }));
 
-// ---- Songs (read) ----
+// ---- Songs (read). Only songs uploaded from Spotimix are listed. ----
 r.get("/music/songs",requireMusicAccess("read"),wrap(async(req,res)=>{
  const a=await accountFor(req.key);
  const names=Object.keys(AUDIO).map(e=>`name contains '${esc(e)}'`).join(" or ");
- const files=await G.listQ(a,`trashed=false and 'me' in owners and mimeType!='application/vnd.google-apps.folder' and (mimeType contains 'audio/' or ${names})`,"id,name,size,mimeType,modifiedTime");
+ const files=await G.listQ(a,`trashed=false and 'me' in owners and appProperties has { key='source' and value='spotimix' } and mimeType!='application/vnd.google-apps.folder' and (mimeType contains 'audio/' or ${names})`,"id,name,size,mimeType,modifiedTime");
  res.json({songs:files.map(f=>({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,modified:f.modifiedTime,art:artUrl(f.id,req.key.id)}))});
 }));
 
@@ -192,7 +192,7 @@ r.post("/music/upload",requireMusicAccess("send"),(req,res,next)=>{
   const existing=await G.listQ(a,`trashed=false and name='${esc(name)}' and '${esc(parent)}' in parents`,"id");
   if(existing.length){if(Number.isFinite(DAILY_CAP))await keys.releaseUpload(req.key.id,buf.length);return res.status(409).json({error:"A file with this name already exists"})}
   const t=await tokenFor(a),b=boundary();
-  const head=Buffer.from(`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name,parents:[parent]})}\r\n--${b}\r\nContent-Type: ${AUDIO[ext]}\r\n\r\n`);
+  const head=Buffer.from(`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({name,parents:[parent],appProperties:{source:"spotimix"}})}\r\n--${b}\r\nContent-Type: ${AUDIO[ext]}\r\n\r\n`);
   const tail=Buffer.from(`\r\n--${b}--`);
   const up=await fetch(`${UPLOAD}/files?uploadType=multipart&fields=id,name`,{method:"POST",headers:{Authorization:"Bearer "+t,"Content-Type":`multipart/related; boundary=${b}`},body:Buffer.concat([head,buf,tail])});
   if(!up.ok)throw new Error(`Drive ${up.status}`);

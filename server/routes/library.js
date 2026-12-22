@@ -34,9 +34,9 @@ r.get("/music/library",requireMusicAccess("read"),wrap(async(req,res)=>{
  };
  walk(music.id,1,null);
 
- // Songs go into the album of the folder they sit in.
+ // Songs go into the album of the folder they sit in. Only songs uploaded from Spotimix are listed.
  const names=AUDIO_EXT.map(e=>`name contains '${e}'`).join(" or ");
- const files=await G.listQ(a,`${OWN} and mimeType!='application/vnd.google-apps.folder' and (mimeType contains 'audio/' or ${names})`,"id,name,size,mimeType,parents");
+ const files=await G.listQ(a,`${OWN} and appProperties has { key='source' and value='spotimix' } and mimeType!='application/vnd.google-apps.folder' and (mimeType contains 'audio/' or ${names})`,"id,name,size,mimeType,parents");
  const albums=new Map();
  for(const f of files){
   const folder=(f.parents||[]).find(p=>info.has(p));
