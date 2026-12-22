@@ -70,6 +70,17 @@ export function durationOf(buf,size){
  }catch{return null}
 }
 
+// Reads in progress, by file id. Two requests for the same song (the song list and the library load together)
+// share one read instead of each reading the file.
+const inflight=new Map();
+const readOne=async(rangeFn,f)=>{
+ const size=Number(f.size)||0;
+ const head=await rangeFn(f.id,"bytes=0-262143");
+ let d=durationOf(head,size);
+ if(d==null&&size>262144&&head.toString("latin1",4,8)==="ftyp")d=durationOf(await rangeFn(f.id,`bytes=${Math.max(0,size-524288)}-`),size);
+ return d;
+};
+
 // Lengths for many songs at once. rangeFn(id, range) returns the bytes of that range of a file.
 // known: lengths already saved, by file id. Only songs not in it are read, and the new lengths are added to it.
 // Returns the length of every song, and how many were newly read.
@@ -82,11 +93,9 @@ export async function durationsFor(rangeFn,files,known){
   while(i<todo.length){
    const f=todo[i++];
    try{
-    const size=Number(f.size)||0;
-    const head=await rangeFn(f.id,"bytes=0-262143");
-    let d=durationOf(head,size);
-    if(d==null&&size>262144&&head.toString("latin1",4,8)==="ftyp")d=durationOf(await rangeFn(f.id,`bytes=${Math.max(0,size-524288)}-`),size);
-    known[f.id]=d;
+    let p=inflight.get(f.id);
+    if(!p){p=readOne(rangeFn,f).finally(()=>inflight.delete(f.id));inflight.set(f.id,p)}
+    known[f.id]=await p;
     added++;
    }catch{} // not saved, so the next load tries again
   }
