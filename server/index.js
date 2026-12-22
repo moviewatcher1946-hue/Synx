@@ -1,5 +1,5 @@
 import express from "express";import compression from "compression";import fs from "node:fs";import path from "node:path";import {fileURLToPath} from "node:url";
-import {cfg} from "./config.js";import {authed,login} from "./middleware/auth.js";
+import {cfg} from "./config.js";import {authed,login} from "./middleware/auth.js";import {playerCors} from "./middleware/keyAuth.js";
 import auth from "./routes/auth.js";import accounts from "./routes/accounts.js";import files from "./routes/files.js";import upload from "./routes/upload.js";import assistant from "./routes/assistant.js";import views from "./routes/views.js";import music from "./routes/music.js";import library from "./routes/library.js";import hiddenItems from "./routes/hidden.js";import playerProxy from "./routes/player.js";
 const pub=path.join(path.dirname(fileURLToPath(import.meta.url)),"../public");
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -18,6 +18,9 @@ app.use((req,res,next)=>{res.set({
 app.use(express.json({limit:"2mb"})); // playlists are saved as one request, so this must fit every playlist
 // Renew the sign-in cookie on every visit, so a regular user never has to sign in again.
 app.use((req,res,next)=>{if(authed(req))login(res);next()});
+// The player's CORS check runs first for the music routes, so the browser's preflight always gets its headers,
+// even before the other /api routers would answer.
+app.use("/api/music",playerCors);
 app.use("/api",auth,accounts,files,upload,assistant,views,music,library,hiddenItems);
 // The Spotimix player, served from this same site so one sign-in works for it.
 app.use("/player",playerProxy);
