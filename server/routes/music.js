@@ -172,6 +172,8 @@ function looksLikeAudio(b){
  if(s(4,4)==="ftyp"&&["M4A ","M4B "].includes(s(8,4)))return true; // M4A
  return false;
 }
+// Optional sub-folders under Music, e.g. "Artist/Album". At most two levels, no slashes inside a name.
+const folderParts=v=>String(v||"").split("/").map(x=>x.replace(/[\x00-\x1f\x7f\\]/g,"").trim().slice(0,100)).filter(Boolean).slice(0,2);
 r.post("/music/upload",requireMusicAccess("send"),(req,res,next)=>{
  const len=Number(req.headers["content-length"]);
  if(!len)return res.status(411).json({error:"Send a Content-Length header"});
@@ -187,7 +189,7 @@ r.post("/music/upload",requireMusicAccess("send"),(req,res,next)=>{
  const a=await accountFor(req.key);
  if(!(await keys.reserveUpload(req.key.id,buf.length,DAILY_CAP)))return res.status(429).json({error:"Daily upload limit reached for this key"});
  try{
-  const parent=await folders.folderPath(a,["Music"]);
+  const parent=await folders.folderPath(a,["Music",...folderParts(req.query.folder)]);
   const existing=await G.listQ(a,`trashed=false and name='${esc(name)}' and '${esc(parent)}' in parents`,"id");
   if(existing.length){await keys.releaseUpload(req.key.id,buf.length);return res.status(409).json({error:"A file with this name already exists"})}
   const t=await tokenFor(a),b=boundary();
