@@ -48,6 +48,18 @@ async function rangeOf(a,id,range){
  if(!up.ok&&up.status!==206)return Buffer.alloc(0);
  return Buffer.from(await up.arrayBuffer());
 }
+// Your own photo for an artist. It is shown in place of the default artist picture.
+r.put("/music/artists/image",requireMusicAccess("send"),wrap(async(req,res)=>{
+ const {name,image}=req.body||{};
+ if(typeof name!=="string"||!name.trim()||name.length>200)return res.status(400).json({error:"Name the artist"});
+ if(typeof image!=="string"||!/^data:image\/(jpeg|png|webp);base64,/.test(image)||image.length>400000)return res.status(400).json({error:"Pick a JPEG, PNG or WebP photo under about 300 KB"});
+ const a=await accountFor(req.key);
+ const meta=await loadMeta(a);
+ meta.artists[name.trim()]=image;
+ markDirty(a);
+ res.json({ok:true});
+}));
+
 const isAudio=f=>f.mimeType?.startsWith("audio/")||Object.keys(AUDIO).some(e=>f.name?.toLowerCase().endsWith(e));
 
 // Links are stable for a given file and key, so the browser can reuse its cached copy.
