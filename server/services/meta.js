@@ -1,5 +1,6 @@
 // Facts about your songs, saved in one small file in your Drive (synx-meta.json), so a Render restart does not
-// make the server read every song again: each song's length, and whether it has an embedded cover.
+// make the server read every song again: each song's length, its tags, whether it has an embedded cover,
+// and the artist photos you set.
 import * as G from "./google.js";
 
 const FILE="synx-meta.json";
@@ -10,11 +11,11 @@ const loading=new Map(); // account key -> promise while the file is being read
 
 async function readFile(a){
  const [f]=await G.listQ(a,`trashed=false and name='${FILE}' and 'me' in owners`,"id");
- if(!f)return {id:null,data:{durations:{},art:{}}};
+ if(!f)return {id:null,data:{durations:{},art:{},tags:{},artists:{}}};
  const t=(await G.accessToken(a)).token;
  const r=await fetch(`${DRIVE}/files/${f.id}?alt=media`,{headers:{Authorization:"Bearer "+t}});
  const j=r.ok?await r.json().catch(()=>({})):{};
- return {id:f.id,data:{durations:j.durations||{},art:j.art||{}}};
+ return {id:f.id,data:{durations:j.durations||{},art:j.art||{},tags:j.tags||{},artists:j.artists||{}}};
 }
 
 // The saved facts for this account. Read from Drive once, then kept in memory.

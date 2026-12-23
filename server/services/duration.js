@@ -104,3 +104,82 @@ export async function durationsFor(rangeFn,files,known){
  for(const f of files)if(f.id in known)out[f.id]=known[f.id];
  return {out,added};
 }
+
+// Artist and album names from a song's own tags: ID3 (MP3) and iTunes tags (M4A). Returns {artist, album} or null.
+function decodeText(b){
+ if(!b.length)return "";
+ const enc=b[0];
+ let t;
+ if(enc===1||enc===2){
+  let body=b.subarray(1),be=enc===2;
+  if(enc===1&&body[0]===0xfe&&body[1]===0xff){be=true;body=body.subarray(2)}
+  else if(enc===1&&body[0]===0xff&&body[1]===0xfe){body=body.subarray(2)}
+  const u=Buffer.from(body.subarray(0,body.length-(body.length%2)));
+  if(be)u.swap16();
+  t=u.toString("utf16le");
+ }else if(enc===3)t=b.subarray(1).toString("utf8");
+ else t=b.subarray(1).toString("latin1");
+ return t.replace(/\0[\s\S]*$/,"").trim();
+}
+function id3Text(buf){
+ const ver=buf[3];
+ const size=syncsafe(buf,6);
+ const end=Math.min(buf.length,10+size);
+ const out={};
+ let p=10;
+ while(p+10<=end){
+  const id=buf.toString("latin1",p,p+4);
+  if(id[0]==="\0")break;
+  const fsize=ver===4?syncsafe(buf,p+4):buf.readUInt32BE(p+4);
+  const bs=p+10,be=Math.min(end,bs+fsize);
+  if(id==="TPE1"||id==="TPE2"||id==="TALB")out[id]=decodeText(buf.subarray(bs,be));
+  p=be;
+ }
+ return out;
+}
+function mp4Tags(b){
+ const read=sig=>{
+  const i=b.indexOf(Buffer.from(sig,"latin1"));
+  if(i<4)return null;
+  const d=b.indexOf("data",i,"latin1");
+  if(d<0||d-i>200)return null;
+  const size=b.readUInt32BE(d-4);
+  const text=b.subarray(d+12,Math.min(b.length,d-4+size)).toString("utf8").trim();
+  return text||null;
+ };
+ return {artist:read("\xa9ART")||read("aART"),album:read("\xa9alb")};
+}
+export function tagsOf(buf){
+ try{
+  if(buf.toString("latin1",0,3)==="ID3"){
+   const t=id3Text(buf);
+   return {artist:t.TPE1||t.TPE2||null,album:t.TALB||null};
+  }
+  if(buf.toString("latin1",4,8)==="ftyp"||buf.indexOf("moov",0,"latin1")>=0)return mp4Tags(buf);
+  return null;
+ }catch{return null}
+}
+
+// Tags for many songs at once, saved in known like the lengths are. Same reading rules as durationsFor.
+export async function tagsFor(rangeFn,files,known){
+ const out={};
+ let added=0;
+ const todo=files.filter(f=>!(f.id in known));
+ let i=0;
+ const worker=async()=>{
+  while(i<todo.length){
+   const f=todo[i++];
+   try{
+    const size=Number(f.size)||0;
+    const head=await rangeFn(f.id,"bytes=0-262143");
+    let t=tagsOf(head);
+    if(!(t&&t.artist)&&size>262144&&head.toString("latin1",4,8)==="ftyp")t=tagsOf(await rangeFn(f.id,`bytes=${Math.max(0,size-524288)}-`))||t;
+    known[f.id]=t;
+    added++;
+   }catch{}
+  }
+ };
+ await Promise.all(Array.from({length:6},worker));
+ for(const f of files)if(f.id in known)out[f.id]=known[f.id];
+ return {out,added};
+}
