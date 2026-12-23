@@ -135,6 +135,9 @@ async function embeddedArt(a,id,meta){
  return art;
 }
 r.get("/music/art/:id",wrap(async(req,res)=>{
+ // The player reads cover colours from this image, so the browser must be allowed to read it from any site.
+ // The link itself is the protection: it is only valid with its signature.
+ res.set("Access-Control-Allow-Origin","*");
  const id=req.params.id,kid=String(req.query.kid||""),sig=String(req.query.sig||"");
  if(!eq(sig,sign(id,kid)))return res.status(403).json({error:"Link not valid"});
  const key=kid.startsWith("owner:")?{id:kid,account:kid.slice(6),perm:"send",revoked:false}:await keys.getKey(kid);
