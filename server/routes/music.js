@@ -93,15 +93,21 @@ r.get("/music/songs",requireMusicAccess("read"),wrap(async(req,res)=>{
  res.json({songs:files.map(f=>({id:f.id,name:f.name,size:Number(f.size)||0,mime:f.mimeType,modified:f.modifiedTime,art:artUrl(f.id,req.key.id),duration:dur[f.id]??null}))});
 }));
 
+// The link the player plays. Synx first asks Google Drive for the first byte with the server's own access.
+// If Drive refuses, the player gets Drive's real status and message, instead of a silent failure.
 r.get("/music/songs/:id/link",requireMusicAccess("read"),wrap(async(req,res)=>{
  const a=await accountFor(req.key);
  const f=await driveFile(a,req.params.id,"id,name,mimeType");
  if(!isAudio(f))throw httpError(404,"Not a song");
- // The browser streams the song straight from Google Drive, so Render does not carry the audio.
- // The link holds a short-lived Drive access token (about an hour).
- const {token,expiresIn}=await G.accessToken(a);
+ const probe=await fetch(`${DRIVE}/files/${encodeURIComponent(f.id)}?alt=media`,{headers:{Authorization:"Bearer "+await tokenFor(a),Range:"bytes=0-0"}});
+ if(!probe.ok&&probe.status!==206){
+  const why=await probe.text().catch(()=>"");
+  probe.body?.cancel().catch(()=>{});
+  return res.status(502).json({error:`Google Drive refused this song (${probe.status}). ${why.slice(0,300)}`});
+ }
+ probe.body?.cancel().catch(()=>{});
  res.set("Cache-Control","no-store");
- res.json({url:`${DRIVE}/files/${encodeURIComponent(f.id)}?alt=media&access_token=${encodeURIComponent(token)}`,expiresIn});
+ res.json({url:playUrl(f.id,req.key.id)});
 }));
 
 // Cover art is read from inside the song file (its own tags), not from a separate image.
@@ -155,7 +161,10 @@ r.get("/music/play/:id",wrap(async(req,res)=>{
  if(req.get("If-None-Match")===etag)return res.status(304).end();
  const a=await accountFor(key);
  const up=await fetch(`${DRIVE}/files/${encodeURIComponent(id)}?alt=media`,{headers:{Authorization:"Bearer "+await tokenFor(a),...(req.headers.range?{Range:req.headers.range}:{})}});
- if(!up.ok&&up.status!==206)return res.status(up.status===404?404:502).end();
+ if(!up.ok&&up.status!==206){
+  const why=await up.text().catch(()=>"");
+  return res.status(up.status===404?404:502).json({error:`Google Drive refused this song (${up.status}). ${why.slice(0,300)}`});
+ }
  res.status(up.status);
  for(const h of ["content-type","content-length","content-range"]){const v=up.headers.get(h);if(v)res.set(h,v)}
  req.on("close",()=>up.body?.cancel().catch(()=>{}));
