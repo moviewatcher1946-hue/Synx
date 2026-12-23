@@ -18,6 +18,9 @@ app.use((req,res,next)=>{res.set({
 app.use(express.json({limit:"2mb"})); // playlists are saved as one request, so this must fit every playlist
 // Renew the sign-in cookie on every visit, so a regular user never has to sign in again.
 app.use((req,res,next)=>{if(authed(req))login(res);next()});
+// Song art is a signed link, and the player reads its colours from it, so the browser needs permission to read it
+// from any site. The link itself is the protection: it is only valid with its signature.
+app.use("/api/music/art",(req,res,next)=>{res.set("Access-Control-Allow-Origin","*");next()});
 // The player's CORS check runs first for the music routes, so the browser's preflight always gets its headers,
 // even before the other /api routers would answer.
 app.use("/api/music",playerCors);
