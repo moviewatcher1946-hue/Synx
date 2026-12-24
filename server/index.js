@@ -21,6 +21,9 @@ app.use((req,res,next)=>{if(authed(req))login(res);next()});
 // Song art is a signed link, and the player reads its colours from it, so the browser needs permission to read it
 // from any site. The link itself is the protection: it is only valid with its signature.
 app.use("/api/music/art",(req,res,next)=>{res.set("Access-Control-Allow-Origin","*");next()});
+// The song audio is read by the player's sound effects (stereo widening, immersive sound), which need permission
+// to read the audio from the player's site. The link is signed, so this only allows the audio, not the account.
+app.use("/api/music/play",(req,res,next)=>{res.set({"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length, Content-Range, Accept-Ranges"});next()});
 // The player's CORS check runs first for the music routes, so the browser's preflight always gets its headers,
 // even before the other /api routers would answer.
 app.use("/api/music",playerCors);
