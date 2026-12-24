@@ -3,7 +3,7 @@ import * as store from "../services/store.js";
 import {authed} from "./auth.js";
 import {cfg} from "../config.js";
 
-// The player's sites that may use a music key from their own domain. Usually empty now that the player is served from Synx.
+// The player's sites that may use Synx. Set PLAYER_ORIGIN to the player's full addresses, comma separated.
 export const PLAYER_ORIGINS=(process.env.PLAYER_ORIGIN||"").split(",").map(s=>s.trim()).filter(Boolean);
 const allowed=origin=>!!origin&&PLAYER_ORIGINS.includes(origin);
 
@@ -25,9 +25,17 @@ export const playerCors=(req,res,next)=>{
  next();
 };
 
-// Music routes accept one of two things:
+// The drive that guests on the player site listen to: PUBLIC_ACCOUNT if set, otherwise your first connected drive.
+const publicAccount=async()=>{
+ const all=await store.list();
+ const k=process.env.PUBLIC_ACCOUNT||all[0]?.k;
+ return all.find(a=>a.k===k)||null;
+};
+
+// Music routes accept one of three things:
 //  1. A music key from one of the allowed player sites.
 //  2. Your Synx sign-in, when the request comes from Synx itself (the /player page on this domain). This is the owner's drive.
+//  3. No key, from an allowed player site, for reading only: anyone who can open the player can listen to the music.
 export const requireMusicAccess=perm=>async(req,res,next)=>{
  try{
   const origin=req.get("Origin");
@@ -46,6 +54,12 @@ export const requireMusicAccess=perm=>async(req,res,next)=>{
    const acc=all.find(a=>a.k===wanted);
    if(!acc)return res.status(400).json({error:"Connect a Google account in Synx first."});
    req.key={id:`owner:${acc.k}`,account:acc.k,perm:"send",revoked:false,owner:true};
+   return next();
+  }
+  if(perm==="read"&&allowed(origin)){
+   const acc=await publicAccount();
+   if(!acc)return res.status(404).json({error:"No music is connected yet."});
+   req.key=keys.guestKey(acc.k);
    return next();
   }
   return res.status(401).json({error:"Sign in to Synx, or send a music key."});
