@@ -32,6 +32,11 @@ let mem=null,chain=Promise.resolve();
 async function load(){if(!mem)mem=await fs.readFile(FILE,"utf8").then(JSON.parse,()=>({keys:[],usage:{}}));return mem}
 const save=()=>(chain=chain.then(async()=>{await fs.mkdir(path.dirname(FILE),{recursive:true});await fs.writeFile(FILE+".tmp",JSON.stringify(mem),{mode:0o600});await fs.rename(FILE+".tmp",FILE)}));
 
+// A guest is anyone on the player site with no key. Guest access is read-only: it can list and play one drive.
+// Its id is "guest:<account>", so the play and art links can name it like any other key.
+export const GUEST_PREFIX="guest:";
+export const guestKey=account=>({id:GUEST_PREFIX+account,label:"Guest",perm:"read",account,revoked:false,guest:true});
+
 export async function createKey({label,perm,account}){
  const secret="sk_"+crypto.randomBytes(32).toString("base64url");
  const row={id:crypto.randomUUID(),label,perm,account,hash:hash(secret),created:new Date().toISOString(),revoked:false};
@@ -52,6 +57,7 @@ export async function findKey(secret){
 }
 
 export async function getKey(id){
+ if(String(id||"").startsWith(GUEST_PREFIX))return guestKey(String(id).slice(GUEST_PREFIX.length));
  if(useDb()){const {rows}=await (await db()).query("select id,label,perm,account,created_at as created,revoked from music_keys where id=$1",[id]);return rows[0]?norm(rows[0]):null}
  return (await load()).keys.find(k=>k.id===id)||null;
 }
