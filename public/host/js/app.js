@@ -2,6 +2,7 @@
 import { api } from "../../js/api.js";
 import { download, upload, createFolder } from "../../js/drive.js";
 import { openPreview, initPreview } from "../../js/preview.js";
+import { downloadFolder } from "../../js/folderzip.js";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ic = (d, n = 18) => `<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -479,7 +480,7 @@ $("#view").addEventListener("contextmenu", e => {
     const inside = data.files.filter(f => (f.path || "") === p || (f.path || "").startsWith(p + "/"));
     const folders = data.folders.filter(x => x.path === p);
     openCtx(e.clientX, e.clientY, [
-      { label: `Download folder (${inside.length})`, run: () => downloadMany(inside) },
+      { label: `Download folder as ZIP (${inside.length})`, run: () => downloadFolder({ dir: p, files: inside, dirs: data.folders.filter(x => x.path === p || x.path.startsWith(p + "/")).map(x => x.path) }) },
       { label: "Move folder to Trash", run: () => setTrashed(folders.map(x => ({ acc: x.acc, id: x.id })), true) },
       { label: "Delete folder forever", danger: true, run: () => deleteForever(folders.map(x => ({ acc: x.acc, id: x.id })), `the folder “${p.split("/").pop()}” and everything in it`) },
       { label: "Properties", run: () => showProps(p.split("/").pop(), [["Name", p.split("/").pop()], ["Location", p], ["Files", String(inside.length)]]) },
